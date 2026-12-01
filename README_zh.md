@@ -4,6 +4,8 @@
 
 这是基于 [Fast-WAM](https://github.com/yuantianyuan01/FastWAM) 的个人研究项目，研究语言指令如何影响机器人动作。当前主要用 LIBERO / LIBERO-CF 验证，后续可按需要扩展其他 benchmark；后续在策略接口和可比评估稳定后接入 Astra。
 
+维护由明确任务交接触发，授权范围内可本地提交，见[工作流程](docs/workflow_zh.md)。run/attempt 记录目前为人工维护；HPC 连接、CF 执行与跨节点恢复须分别核实。未配置后台监控。
+
 ## 目标与当前证据
 
 - 在不构造反事实训练示范的前提下提升语言遵循；仍使用反事实任务进行**评估**。

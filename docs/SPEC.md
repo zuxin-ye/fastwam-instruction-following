@@ -23,3 +23,7 @@ A5. Completion requires targeted checks, related documentation updates, preserve
 ## Maintenance scope
 
 Maintain English and Simplified Chinese public docs together; machine-readable metrics are shared. Keep Git history, license notices, Fast-WAM core, LIBERO training/evaluation and relevant model variants. The user authorized removing RoboTwin-exclusive files on 2026-12-01. Shared model/data/training capabilities remain available for future benchmarks. Keep weights, datasets, environments, credentials and bulk videos outside tracked Git content.
+
+## Operational maintenance acceptance
+
+Maintain through explicit tasks/handoffs rather than implicit monitoring. Local commits within the authorized task are allowed; push/main merge/resources require their respective authorization as defined in [workflow](workflow.md). Verify Mac, GitHub and HPC independently. The HPC persistent root does not identify its actual project/results directories. Preserve experiment/run/attempt identities, recoverable code and per-attempt evidence; retain one logical run across continuation. Distinguish weights from full training state, task skipping from episode recovery, and ordinary LIBERO from the external CF adapter. Mark recovery usable only after a verified run/save/stop/node-change/resume cycle. Missing access or metadata must remain explicit, not be inferred as experiment success/failure.

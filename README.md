@@ -4,6 +4,8 @@
 
 A personal research project based on [Fast-WAM](https://github.com/yuantianyuan01/FastWAM), studying how language instructions control robot actions. The current evidence base is LIBERO / LIBERO-CF; other benchmarks may be added as needed. Astra integration is planned after a reliable policy interface and comparable evaluation are available.
 
+Maintenance uses explicit task handoffs and local commits within the authorized scope; see [workflow](docs/workflow.md). Run/attempt records are manual; HPC connection, CF execution and cross-node recovery require separate verification. No background monitoring is configured.
+
 ## Goals and current evidence
 
 - Improve instruction following without constructing counterfactual training demonstrations. Counterfactual **evaluation** remains part of the protocol.

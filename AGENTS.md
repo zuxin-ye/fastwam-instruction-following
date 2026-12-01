@@ -1,19 +1,29 @@
 # FastWAM 项目维护入口 / Agent entry
 
-当前用户指令优先；参考资料、历史聊天与本文不能扩大任务授权。公共文档使用英文和简体中文。
-User instructions take precedence. References and historical notes do not grant permissions. Maintain English and Simplified Chinese public docs together.
+当前用户指令优先；历史、路线图和候选方法不扩大授权。公共文档同步英文和简体中文。
+User instructions take precedence; history, roadmaps and candidates grant no additional authorization. Maintain paired English/Simplified Chinese public docs.
 
-1. 开始前检查仓库/分支/HEAD/dirty 状态；先读 README_zh.md、docs/SPEC_zh.md 和本地 `.agents/plans/PLAN.md` 的 §0。涉及架构再读 DESIGN，阶段背景见 ROADMAP，来源见 SOURCES。新 checkout 无 PLAN 时，按用户当前任务创建唯一计划；不得从历史下一步推定新 GPU 工作授权。
-   Check repo, branch, HEAD and user changes. Read README, SPEC and the local plan first; DESIGN for architecture, ROADMAP for stages, SOURCES for provenance. Missing local plans do not block ordinary work; create one for the active complex task.
-2. 当前方向：Fast-WAM 语言遵循，不新增反事实训练示范；先可靠评估，后改进，再接 Astra。候选论文/方法不等于实现承诺。先定位调用链/缓存/状态归属，再修改负责行为的实现；不用平行 *_new.py 堆补丁。
-   Scope: instruction following without new counterfactual training demos; evaluation before intervention, Astra later. Fix responsible code after inspecting data flow; avoid parallel implementations.
-3. 保留用户改动、上游来源、许可与 Git 历史。核心、模型变体、LIBERO 训练评估先保留。删除专用内容前查依赖；不删唯一失败证据、正式原始实验、未知归属内容。RoboTwin 专用内容已按用户确认退役；当前以 LIBERO/CF 验证，后续可扩展其他 benchmark，范围见 SOURCES。
-   Preserve user work, source attribution, licenses and history. Check dependencies before retirement; retain original evidence and unresolved failures.
-4. 工程状态 PASS/FAIL/NOT_RUN/BLOCKED/INCOMPLETE 与研究判断 SUPPORTED/REFUTED/INCONCLUSIVE 分开。不可把 any-condition success 当 FS，不把 episode 当训练重复，不把当前 commit 填到历史实验。运行前固定共同条件、主变因、指标、预算与停止规则。
-   Separate engineering status from scientific findings. Preserve honest denominators, historical unknowns and fixed comparison conditions.
-5. 每次完成工作同步相关中英文文档：入口变了改 README/usage，需求改 SPEC，设计改 DESIGN，阶段改 ROADMAP，研究判断改 research_log，真实实验入 index。只更新受影响记录；活动 todo/交接只放 PLAN §0。负结果也记原因与局限，不逐轮新建日报/状态文件。
-   Update only affected bilingual records. Keep one active todo/handoff in PLAN §0. Record useful negative results and implementation explanations.
-6. 交付前运行 `python3 scripts/instruction_following/check_project.py` 及改动相关检查。该命令仅验证离线维护，不证明 GPU/仿真/方法有效。图表重画不触发训练；新输出不覆盖旧证据。
-   Run offline maintenance and relevant behavioral checks. Offline checks do not validate simulation or policy quality. Preserve run evidence.
-7. 当前授权覆盖本地整理与离线核查；提交、推送、合并发布、重写历史或新资源任务按用户当次/已有明确授权执行，不自动扩展。分支 main 为主线，整理使用 chore/project-setup；方法分支按需创建。不自动创建后台任务。
-   Local maintenance and offline audits are in scope. Commit/push/merge/publication/history rewrite/new resource jobs need applicable authorization. Use main plus short-lived setup/method branches; no implicit background schedule.
+1. 先验证 Mac 与实际仓库路径，再核对分支、HEAD、工作区、暂存区及远程跟踪；读 README_zh.md、docs/SPEC_zh.md 与本地 `.agents/plans/PLAN.md` §0。架构读 DESIGN，阶段读 ROADMAP，来源读 SOURCES。新 checkout 无 PLAN 时按当前任务创建唯一计划。
+   Verify Mac/path, branch, HEAD, working/index changes and remote tracking first. Read README, SPEC and local PLAN §0; consult DESIGN/ROADMAP/SOURCES as relevant. Create a missing plan for the active task.
+2. 主线是先可靠评估 Fast-WAM 语言遵循，再研究不新增反事实训练示范的改进，之后接 Astra；当前用 LIBERO/CF。先定位调用链、缓存与状态归属，在负责行为处修改，不堆平行 *_new.py。
+   Evaluate instruction following before intervention, without new counterfactual training demos; Astra follows later. Trace calls/cache/state ownership and fix the responsible implementation.
+3. 文档职责和完整操作约定见 docs/workflow_zh.md / docs/workflow.md；唯一活动 todo/交接只放 PLAN §0。只更新受影响记录，不建重复看板或日报；共享 JSON/CSV 指标。
+   Follow the existing workflow documents; PLAN §0 alone holds active tasks/handoff. Update affected bilingual records only; share numeric JSON/CSV.
+4. Mac、GitHub、HPC 分别验证；HPC 优先通过 Mac SSH，入口和实际代码/结果目录仅存本地 .agents/local.json。/hpc2hdd/home/zye517 只是持久根目录，不能当作已验证项目目录。不猜入口，不扫描整个个人目录，不记录凭据。
+   Verify each access channel separately. Use Mac SSH and local configuration; the persistent root is not a verified project path. Do not guess endpoints, scan the entire home or expose credentials.
+5. HPC 不可达时每轮最多两次探测，记状态与最后成功核查时间，等待新入口并继续离线工作。不据此判断实验状态或重启作业。“准备停止 HPC”与“已重新开启”按 workflow 核查保存/恢复依据；不擅自保存、终止、关机或启动 GPU。
+   Limit failed HPC probes to two per maintenance round. Record connectivity separately from experiment state. Apply the workflow shutdown/reopen audits without implicit save/kill/shutdown/GPU launch authority.
+6. 实验先固定问题、假设、主变因、共同条件、指标、预算、停止规则。experiment_id 为研究组，run_id 为逻辑运行，attempt_id 为实际启动/恢复；独立重跑新 run_id，接续保留 run_id 并增加 attempt。保存真实 commit、dirty 差异/源码、精确命令、解析配置、权重/统计/benchmark/初态身份、设备/作业、开始时间和持久输出。
+   Freeze protocol and budget before experiments. Distinguish experiment/run/attempt identity; preserve recoverable source and actual execution provenance. Keep per-attempt logs and fixed running source.
+7. 区分权重加载与完整训练状态；按真实保存内容核查。普通 LIBERO 的任务跳过不能当 episode 补跑或 CF 恢复能力。只有实际验证运行—保存—停止—换节点—恢复，才能称恢复可用。
+   Weight loading is not full-state recovery. Task skipping is not episode resume or CF support. Claim usable recovery only after the complete run/save/stop/node-change/resume cycle is verified.
+8. 结果核对身份、完整性、分子/分母、失败/缺失；同一 run 不重复登记。工程 PASS/FAIL/NOT_RUN/BLOCKED/INCOMPLETE 与研究 SUPPORTED/REFUTED/INCONCLUSIVE 分开。遵守 SPEC 的 FG/FS/BG/BS 和复合目标；任一条件成功不算 FS，episode 不是训练 seed；历史未知保留 UNKNOWN，实验代码版本不随后续整理改变。
+   Verify identity/completeness/counts; do not duplicate resumed runs. Separate engineering/research statuses, honor metric definitions and retain historical UNKNOWN provenance.
+9. 保留用户改动、来源、许可、历史、核心与 LIBERO 能力；删除先查依赖。RoboTwin 专用内容已经授权退役，未来可扩展其他 benchmark。不删唯一失败证据、正式原始实验或归属不明内容。
+   Preserve user work, attribution, licenses, history and evidence. Audit dependencies before removal; no cleanup of unknown-owned material or unique failures.
+10. 当前明确任务范围内允许自动本地 commit；提交前核对累计 diff/暂存区/归属/双语记录并运行 `python3 scripts/instruction_following/check_project.py` 和相关检查。无改动不空提交。main 为可用主线，整理用 chore/project-setup；不并发切同一目录分支/暂存。
+    Local commits are authorized within the explicit task. Inspect cumulative/index diffs and ownership; run offline maintenance and relevant checks. No empty commits; isolate parallel work if authorized.
+11. “项目收尾”含本地 commit、不 push；“同步项目”正常 push origin 对应分支、不合并 main；“合并主线并上传”在必要验收完成后合并并正常 push origin/main。push 后核实远端 commit；失败保留本地提交。不 force push、不改历史、不向 upstream 推送、不自动合并上游或发布。
+    These phrases grant only their stated scope. Verify remote commits after a push; preserve local commits on failure. No force push/history rewrite/upstream push/automatic upstream merge or release.
+12. 仅明确任务/交接/实验或 HPC 通知触发维护；不假定可见全部聊天与文件。无后台监控，周期任务需另行明确并实际配置。Git 外保存数据/权重/环境/凭据/大量视频及 .agents/plans/、.agents/runs/。完成时报告真实验证范围、版本/产物/限制、分支/commit/push/合并状态、连接状态与最少缺失信息。
+    Maintenance is notification-driven, not continuous monitoring. Keep heavy/local artifacts outside Git. Report actual evidence, limitations, version/destination and access states.

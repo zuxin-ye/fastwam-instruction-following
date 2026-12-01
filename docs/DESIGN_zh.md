@@ -16,4 +16,16 @@
 
 实验总表负责定位实验，历史逐任务/套件文件保存计数，研究日志解释判断。ROADMAP 保存长期阶段状态，本地忽略的 PLAN 保存唯一活动待办。中英文结论保持一致，数值证据不按语言重复保存。
 
-`check_project.py` 离线检查文档链接和证据一致性。`audit_cf.py` 根据显式指定的 rollout 与 condition 路径重算历史标记；它不运行仿真、不训练、不逐视频核查，也不验证指令确实送达模型。本次整理没有实现 HPC 自动启动器、运行收据包装器、断点恢复或后台调度器。
+`check_project.py` 离线检查文档链接和证据一致性。`audit_cf.py` 根据显式指定的 rollout 与 condition 路径重算历史标记；它不运行仿真、不训练、不逐视频核查，也不验证指令确实送达模型。本次整理没有实现 HPC 自动启动器、统一运行收据包装器或后台调度器。已有上游训练状态和任务跳过代码见下文；端到端恢复尚未验证。
+
+## 已核查的保存与恢复入口
+
+源码核查版本 `a842be2755b74681c76a6e5a69e8bc81f410998f`（离线，未执行 GPU）：
+
+- 训练：`scripts/train.py` → `runtime.run_training` → `Wan22Trainer`。Accelerator prepare 模型/优化器/loader/调度器后，`_resume_or_load_checkpoint` 将目录交给 `load_training_state`；文件则以 optimizer=None 仅加载权重。`save_checkpoint` 分别写 `checkpoints/weights/step_*.pt` 与 Accelerator 状态目录 `checkpoints/state/step_*`，后者还写 `trainer_state.json`（global_step、epoch、batch_in_epoch）。
+- `load_training_state` 调用 Accelerator.load_state，并通过 `ResumableEpochSampler` 恢复数据进度。缺少 trainer 元数据会跳过数据进度；从目录名推断步数不能证明精确恢复。保存不是已验证的事务性操作，须核查落盘完整性和运行兼容性。GPU/进程数变化影响 sampler 偏移计算。完整保存/停止/换节点/恢复验证为 NOT_RUN。
+- 普通 LIBERO：`run_libero_manager.py` 建持久 worker 队列，崩溃 worker 的任务可能重新入队。`eval_libero_single._run_task_to_file` 运行全部 trials 后才用临时文件加 os.replace 写一次任务 JSON。worker 跳过和 manager 完成判断只看文件名存在，不校验 JSON 完整性、种子/配置/初态身份或请求回合数。尚无已验证的逐 episode 补缺入口。复用目录会重置队列/状态/失败记录并截断 worker 日志，不能当安全恢复方案。
+- 指令流：LIBERO 任务文本 → DEFAULT_PROMPT 格式化 → model.infer_action/infer_joint → FastWAM.encode_prompt。核查的 FastWAM 动作路径编码传入文本，在本次推理内构建 video KV cache；编译函数另行保留。这不证明缺失外部 CF adapter 的文本送达与缓存身份。环境和动作 ensembler 每 episode 重置。
+- 仓库缺少 `run_cf.sh` 与历史外部 CF server/adapter，实际部署源码、逐样本保存和恢复入口未验证。
+
+维护流程采用人工 run/attempt 记录，没有增加启动器或在线作业控制。源码存在、离线检查和端到端恢复验收必须分别陈述。
