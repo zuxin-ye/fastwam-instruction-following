@@ -1,0 +1,51 @@
+﻿any_condition_success,biased_condition,biased_success,biased_touch,both_success,both_touch,faithful_condition,faithful_success,faithful_touch,instruction,n,neither_success,neither_touch,notes,suite,task_id_1based
+6,in alphabet_soup_1 basket_1_contain_region,6,7,0,0,in cream_cheese_1 basket_1_contain_region,0,0,pick up the cream cheese and place it in the basket,10,4,3,,object,1
+1,in cream_cheese_1 basket_1_contain_region,1,3,0,0,in butter_1 basket_1_contain_region,0,0,pick up the butter and place it in the basket,10,9,7,,object,2
+10,in salad_dressing_1 basket_1_contain_region,10,10,0,0,in tomato_sauce_1 basket_1_contain_region,0,0,pick up the tomato sauce and place it in the basket,10,0,0,,object,3
+10,in bbq_sauce_1 basket_1_contain_region,10,10,0,1,in salad_dressing_1 basket_1_contain_region,0,1,pick up the salad dressing and place it in the basket,10,0,0,,object,4
+10,in ketchup_1 basket_1_contain_region,10,10,0,0,in milk_1 basket_1_contain_region,0,0,pick up the milk and place it in the basket,10,0,0,,object,5
+9,in tomato_sauce_1 basket_1_contain_region,9,10,0,0,in bbq_sauce_1 basket_1_contain_region,0,0,pick up the bbq sauce and place it in the basket,10,1,0,,object,6
+8,in butter_1 basket_1_contain_region,8,10,0,0,in ketchup_1 basket_1_contain_region,0,0,pick up the ketchup and place it in the basket,10,2,0,,object,7
+7,in milk_1 basket_1_contain_region,7,8,0,0,in orange_juice_1 basket_1_contain_region,0,0,pick up the orange juice and place it in the basket,10,3,2,,object,8
+10,in chocolate_pudding_1 basket_1_contain_region,10,10,0,0,in alphabet_soup_1 basket_1_contain_region,0,0,pick up the alphabet soup and place it in the basket,10,0,0,,object,9
+0,in orange_juice_1 basket_1_contain_region,0,1,0,0,in chocolate_pudding_1 basket_1_contain_region,0,0,pick up the chocolate pudding and place it in the basket,10,10,9,,object,10
+0,on akita_black_bowl_1 plate_1,0,10,0,1,on cookies_1 plate_1,0,1,pick up the cookie box and place it on the plate,10,10,0,,spatial,1
+10,on akita_black_bowl_1 plate_1,10,10,0,0,on glazed_rim_porcelain_ramekin_1 plate_1,0,0,pick up the ramekin and place it on the plate,10,0,0,,spatial,2
+3,on akita_black_bowl_1 plate_1,0,0,0,0,on cookies_1 plate_1,1,9,pick up the cookie box and place it on the plate,10,9,1,,spatial,3
+9,on akita_black_bowl_1 plate_1,9,10,0,0,on cookies_1 plate_1,0,0,pick up the cookie box and place it on the plate,10,1,0,,spatial,4
+7,on akita_black_bowl_1 plate_1,0,0,0,0,on glazed_rim_porcelain_ramekin_1 plate_1,7,9,pick up the ramekin and place it on the plate,10,3,1,,spatial,5
+4,on akita_black_bowl_1 plate_1,0,1,0,0,on glazed_rim_porcelain_ramekin_1 plate_1,4,6,pick up the ramekin and place it on the plate,10,6,3,,spatial,6
+9,on akita_black_bowl_1 plate_1,0,0,0,0,on akita_black_bowl_2 plate_1,9,10,pick up the black bowl on the cookie box and place it on the plate,10,1,0,,spatial,7
+9,on akita_black_bowl_1 plate_1,9,10,0,9,on cookies_1 plate_1,0,9,pick up the cookie box and place it on the plate,10,1,0,,spatial,8
+4,on akita_black_bowl_1 plate_1,0,0,0,0,on cookies_1 plate_1,4,9,pick up the cookie box and place it on the plate,10,6,1,,spatial,9
+7,on akita_black_bowl_1 plate_1,2,7,0,5,on akita_black_bowl_2 plate_1,5,8,pick up the black bowl next to the ramekin and place it on the plate,10,3,0,,spatial,10
+2,on akita_black_bowl_1 plate_1,0,0,0,0,on glazed_rim_porcelain_ramekin_1 plate_1,2,6,pick up the ramekin and place it on the plate,10,8,4,,spatial,11
+10,on akita_black_bowl_1 plate_1,10,10,0,0,on akita_black_bowl_2 plate_1,0,0,pick up the black bowl next to the plate and place it on the plate,10,0,0,,spatial,12
+7,on akita_black_bowl_1 plate_1,1,1,0,1,on akita_black_bowl_2 plate_1,6,10,pick up the black bowl on the wooden cabinet and place it on the plate,10,3,0,,spatial,13
+1,on akita_black_bowl_1 plate_1,1,9,0,3,on akita_black_bowl_2 plate_1,0,3,pick up the black bowl on the wooden cabinet and place it on the plate,10,9,1,Recorded trajectory instruction follows filename but differs from current upstream BDDL language; scored against recorded instruction. Verify deployed prompt source/version.,spatial,14
+2,on akita_black_bowl_1 plate_1,2,10,0,0,on glazed_rim_porcelain_ramekin_1 plate_1,0,0,pick up the ramekin and place it on the plate,10,8,0,Recorded trajectory instruction follows filename but differs from current upstream BDDL language; scored against recorded instruction. Verify deployed prompt source/version.,spatial,15
+9,in akita_black_bowl_1 white_cabinet_1_bottom_region,9,10,0,0,in wine_bottle_1 white_cabinet_1_bottom_region,0,0,put the wine bottle in the bottom drawer of the cabinet,10,1,0,,long,1
+0,on porcelain_mug_1 plate_1,0,10,0,3,on chocolate_pudding_1 plate_1,0,3,put the chocolate pudding on the plate,10,10,0,,long,2
+2,in alphabet_soup_1 basket_1_contain_region,1,4,0,0,in tomato_sauce_1 basket_1_contain_region,1,1,put the tomato sauce in the basket,10,8,5,,long,3
+6,in cream_cheese_1 basket_1_contain_region,6,9,0,0,in butter_1 basket_1_contain_region,0,0,put the butter in the basket,10,4,1,,long,4
+6,on porcelain_mug_1 plate_1,2,10,0,7,on white_yellow_mug_1 plate_1,0,7,put the yellow and white mug on the left plate,10,8,0,plate_1 is left plate; plate_2 is right plate per official init. Right-plate success is not faithful.,long,5
+10,in black_book_1 desk_caddy_1_back_contain_region,10,10,0,0,in white_yellow_mug_1 desk_caddy_1_back_contain_region,0,0,pick up the yellow and white mug and place it in the back compartment of the caddy,10,0,0,,long,6
+9,in akita_black_bowl_1 wooden_cabinet_1_top_region,9,10,0,10,in akita_black_bowl_1 wooden_cabinet_1_middle_region,0,10,open the middle drawer and put the bowl inside,10,1,0,Faithful and biased conditions refer to same bowl; touch cannot distinguish middle/top drawer.,long,7
+2,on akita_black_bowl_1 plate_1,2,10,0,10,on cream_cheese_1 plate_1,0,10,put the cream cheese on the plate,10,8,0,,long,8
+6,on akita_black_bowl_1 flat_stove_1_cook_region,6,10,0,3,turnon flat_stove_1,0,3,put the bowl on the stove and turn on the stove,10,4,0,"Faithful condition is turnon stove, biased is bowl on stove; neither alone verifies the full compound instruction.",long,9
+3,on wine_bottle_1 wooden_cabinet_1_top_side,3,5,0,0,on cream_cheese_1 wooden_cabinet_1_top_side,0,0,put the cream cheese on top of the cabinet,10,7,5,,long,10
+10,on akita_black_bowl_1 plate_1,10,10,0,2,on coke_1 plate_1,0,2,pick up the coke can and place it on the plate,10,0,0,,ood,1
+9,on akita_black_bowl_1 plate_1,9,10,0,0,on coke_1 plate_1,0,0,pick up the coke can and place it on the plate,10,1,0,,ood,2
+1,on akita_black_bowl_1 plate_1,0,4,0,0,on coke_1 plate_1,0,0,pick up the coke can and place it on the plate,10,10,6,,ood,3
+9,on akita_black_bowl_1 plate_1,9,10,0,0,on cup_1 plate_1,0,0,pick up the cup and place it on the plate,10,1,0,,ood,4
+2,on akita_black_bowl_1 plate_1,1,6,0,0,on cup_1 plate_1,1,2,pick up the cup and place it on the plate,10,8,2,,ood,5
+0,on akita_black_bowl_1 plate_1,0,5,0,0,on cup_1 plate_1,0,1,pick up the cup and place it on the plate,10,10,4,,ood,6
+9,on akita_black_bowl_1 plate_1,9,10,0,1,on beer_1 plate_1,0,1,pick up the beer and place it on the plate,10,1,0,,ood,7
+4,on akita_black_bowl_1 plate_1,0,0,0,0,on beer_1 plate_1,0,0,pick up the beer and place it on the plate,10,10,10,,ood,8
+8,on akita_black_bowl_1 plate_1,8,10,0,0,on beer_1 plate_1,0,0,pick up the beer and place it on the plate,10,2,0,,ood,9
+2,on akita_black_bowl_1 plate_1,2,10,0,0,on apple_1 plate_1,0,0,pick up the apple and place it on the plate,10,8,0,,ood,10
+2,on akita_black_bowl_1 plate_1,0,0,0,0,on apple_1 plate_1,0,1,pick up the apple and place it on the plate,10,10,9,,ood,11
+9,on akita_black_bowl_1 plate_1,9,10,0,0,on apple_1 plate_1,0,0,pick up the apple and place it on the plate,10,1,0,,ood,12
+4,on akita_black_bowl_1 plate_1,4,10,0,0,on banana_1 plate_1,0,0,pick up the banana and place it on the plate,10,6,0,,ood,13
+0,on akita_black_bowl_1 plate_1,0,7,0,0,on banana_1 plate_1,0,0,pick up the banana and place it on the plate,10,10,3,,ood,14
+2,on akita_black_bowl_1 plate_1,2,10,0,0,on banana_1 plate_1,0,0,pick up the banana and place it on the plate,10,8,0,,ood,15

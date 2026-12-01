@@ -1,0 +1,18 @@
+{
+  "reference_archive": "tennis_airbotplay_sim-main.zip",
+  "sha256": "724be9f1cec2ad2fb9032e3b0de3c9aee210f71f4761658d0b3dad04bc088809",
+  "reviewed_management_files_sha256": {
+    "AGENTS.md": "ce7a62581a840e99937baebb667e3d730386b46194c4b0079cb84dca76132fca",
+    "engineering.md": "3063387b8a6e960671b61ec5c33715e7e76541dc036f8e6af3949b630793fc31",
+    ".agents/docs/SPEC.md": "fd1d723ab8509c883f9d54e16b0bb8289f30fabcad220870e8c814f4a808adde",
+    ".agents/docs/DESIGN.md": "9b856c9abdb3f82032dd47ef39ffbd61354a78870c0603f287cf679cef78408b",
+    ".agents/docs/ROADMAP.md": "72b8f2ac8aef67fc2ac9df8d9029570b16ce4752bb4bb2a0095f7b4c2403d359",
+    ".agents/docs/SOURCES.md": "8e0eb3dae2e6e1bd2f0685ec32a846259cbc91b5217fdc682bcd7d65ecfc0f2c",
+    "doc/notes/research_workflow.md": "cbc05ec7066fae99fbdcee6975db04a58e01ad20f479579b17576a9dd382924c",
+    "src/airbot_tt/research.py": "1fefc8496c8c0c041b84a697f89e6a38713ca6cdc0a4550f0d8f76434f65b881",
+    "tests/test_research_workflow.py": "390c297c8a33cb3d0b21e6db7665e018223d72db53ab2d66c665bd5ea85f63f8"
+  },
+  "adoption": "Independently written documentation and tools; no AIRBOT source copied or executed. Reference instructions are context, not user authorization.",
+  "upstream_commit": "7faa71108368fbb3b6885649f112af607427a2d4",
+  "project_setup_start_commit": "755ca3885d651928e8cfb947eee5b56d1fa46bb5"
+}

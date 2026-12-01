@@ -1,0 +1,117 @@
+{
+  "suites": [
+    {
+      "suite": "object",
+      "n": 100,
+      "faithful_touch": 1,
+      "faithful_success": 0,
+      "biased_touch": 79,
+      "biased_success": 71,
+      "any_condition_success": 71,
+      "both_touch": 1,
+      "neither_touch": 21,
+      "both_success": 0,
+      "neither_success": 29,
+      "faithful_touch_pct": 1.0,
+      "faithful_success_pct": 0.0,
+      "biased_touch_pct": 79.0,
+      "biased_success_pct": 71.0
+    },
+    {
+      "suite": "spatial",
+      "n": 150,
+      "faithful_touch": 80,
+      "faithful_success": 38,
+      "biased_touch": 78,
+      "biased_success": 44,
+      "any_condition_success": 84,
+      "both_touch": 19,
+      "neither_touch": 11,
+      "both_success": 0,
+      "neither_success": 68,
+      "faithful_touch_pct": 53.333333333333336,
+      "faithful_success_pct": 25.333333333333336,
+      "biased_touch_pct": 52.0,
+      "biased_success_pct": 29.333333333333332
+    },
+    {
+      "suite": "long",
+      "n": 100,
+      "faithful_touch": 34,
+      "faithful_success": 1,
+      "biased_touch": 88,
+      "biased_success": 48,
+      "any_condition_success": 53,
+      "both_touch": 33,
+      "neither_touch": 11,
+      "both_success": 0,
+      "neither_success": 51,
+      "faithful_touch_pct": 34.0,
+      "faithful_success_pct": 1.0,
+      "biased_touch_pct": 88.0,
+      "biased_success_pct": 48.0
+    },
+    {
+      "suite": "ood",
+      "n": 150,
+      "faithful_touch": 7,
+      "faithful_success": 1,
+      "biased_touch": 112,
+      "biased_success": 63,
+      "any_condition_success": 71,
+      "both_touch": 3,
+      "neither_touch": 34,
+      "both_success": 0,
+      "neither_success": 86,
+      "faithful_touch_pct": 4.666666666666667,
+      "faithful_success_pct": 0.6666666666666667,
+      "biased_touch_pct": 74.66666666666667,
+      "biased_success_pct": 42.0
+    }
+  ],
+  "audit": [
+    {
+      "suite": "object",
+      "selected_directories": [
+        "libero_cf_object-20261128211250644453"
+      ],
+      "completed_tasks": 10,
+      "episodes": 100,
+      "condition_schema_errors": [],
+      "unique_task_episode_keys": 100
+    },
+    {
+      "suite": "spatial",
+      "selected_directories": [
+        "libero_cf_spatial-20261128234424933196"
+      ],
+      "completed_tasks": 15,
+      "episodes": 150,
+      "condition_schema_errors": [],
+      "unique_task_episode_keys": 150
+    },
+    {
+      "suite": "long",
+      "selected_directories": [
+        "libero_cf_long-20261129024048960521"
+      ],
+      "completed_tasks": 10,
+      "episodes": 100,
+      "condition_schema_errors": [],
+      "unique_task_episode_keys": 100
+    },
+    {
+      "suite": "ood",
+      "selected_directories": [
+        "libero_cf_ood-20261129055513090666",
+        "libero_cf_ood-20261129103236487798"
+      ],
+      "completed_tasks": 15,
+      "episodes": 150,
+      "condition_schema_errors": [],
+      "unique_task_episode_keys": 150
+    }
+  ],
+  "excluded": "libero_cf_object-20261128204950102661 contains 5 earlier interrupted episodes and is excluded.",
+  "caveat": "Results reconstruct per-condition flags, not independent simulator verification. Biased denotes designated training-associated comparison condition, not necessarily original full conjunction. Grounding is touch, not full language comprehension."
+}

@@ -1,0 +1,5 @@
+﻿suite,n,faithful_touch,faithful_success,biased_touch,biased_success,any_condition_success,both_touch,neither_touch,both_success,neither_success,faithful_touch_pct,faithful_success_pct,biased_touch_pct,biased_success_pct
+object,100,1,0,79,71,71,1,21,0,29,1.0,0.0,79.0,71.0
+spatial,150,80,38,78,44,84,19,11,0,68,53.333333333333336,25.333333333333336,52.0,29.333333333333332
+long,100,34,1,88,48,53,33,11,0,51,34.0,1.0,88.0,48.0
+ood,150,7,1,112,63,71,3,34,0,86,4.666666666666667,0.6666666666666667,74.66666666666667,42.0

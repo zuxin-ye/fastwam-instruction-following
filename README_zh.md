@@ -1,422 +1,50 @@
-# FastWAM
+# FastWAM 语言指令遵循研究
 
-**Fast-WAM: Do World Action Models Need Test-time Future Imagination?** 的官方代码仓库。
+[English](README.md) | [简体中文](README_zh.md)
 
-[![English](https://img.shields.io/badge/README-English-111111.svg)](./README.md)
-[![中文](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-d14836.svg)](./README_zh.md)
+这是基于 [Fast-WAM](https://github.com/yuantianyuan01/FastWAM) 的个人研究项目，研究语言指令如何影响机器人动作。当前主要用 LIBERO / LIBERO-CF 验证，后续可按需要扩展其他 benchmark；后续在策略接口和可比评估稳定后接入 Astra。
 
-[![arXiv](https://img.shields.io/badge/arXiv-2603.16666-b31b1b.svg)](https://arxiv.org/abs/2603.16666)
-[![Project Page](https://img.shields.io/badge/Project_Page-Fast--WAM-2ea44f.svg)](https://yuantianyuan01.github.io/FastWAM/)
-[![Hugging Face Model](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Model-f7c843)](https://huggingface.co/yuanty/fastwam)
-[![Hugging Face Dataset - LIBERO](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Dataset%20LIBERO-f7c843)](https://huggingface.co/datasets/yuanty/LIBERO-fastwam)
-[![Hugging Face Dataset - RoboTwin](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Dataset%20RoboTwin-f7c843)](https://huggingface.co/datasets/yuanty/robotwin2.0-fastwam)
+## 目标与当前证据
 
-本仓库包含 FastWAM 在 LIBERO / RoboTwin 上的训练与评估代码。
+- 在不构造反事实训练示范的前提下提升语言遵循；仍使用反事实任务进行**评估**。
+- 历史普通 LIBERO 复现：**388/400（97.0%）**，数字来自前序报告。
+- 历史 LIBERO-CF：**40/500 忠实成功（8.0%）**；指定旧目标对照条件成功 **226/500（45.2%）**。
+- 两轮任务和环境不同，差值不能当作纯语言因素的控制变量实验。Spatial 第14、15任务的指令来源仍待核对。
+- 本仓库目前新增项目说明、历史证据索引与离线核查工具。语言遵循改进模型及 Astra 接入尚未在此实现或验证。
 
-## What's New
+数字与来源以[实验总表](results/experiment_index.csv)和[研究日志](docs/research_log_zh.md)为准。
 
-FastWAM 现在更快、更适合大规模数据，也为研究提供了更灵活的模型选择。本次更新带来了显著的
-训练与推理加速、原生 LeRobot v3.0 支持，以及一个可以自由切换是否进行未来想象的新模型。
+## 从哪里开始
 
-### ⚡ 推理加速约 2 倍
-
-FastWAM 端到端推理速度提升约 **2 倍**，测速包含 text encoding 和 VAE encoding：
-
-- **NVIDIA H20：** 470 ms → 210 ms
-- **NVIDIA RTX 4090：** 190 ms → 110 ms
-
-LIBERO 默认通过 `EVALUATION.compile_action_infer=true` 启用加速路径。感谢
-[PR #43](https://github.com/yuantianyuan01/FastWAM/pull/43) 提出的优化思路，
-为本次推理加速工作提供了重要启发。原有checkpoint可以直接使用。
-
-### 🚀 训练加速约 10%
-
-在 NVIDIA H20 GPU 上，FastWAM 训练速度提升约 **10%**。新的训练路径结合了
-compiled denoising core、batch VAE encoding 和轻量 CUDA Graph backend。
-通过以下配置开启 denoise compilation：
+| 需求 | 入口 |
+| --- | --- |
+| 安装、权重准备、训练、普通 LIBERO 评估 | [使用文档](docs/usage_zh.md) |
+| 研究边界与验收 | [需求规范](docs/SPEC_zh.md) |
+| 代码归属与接口设计 | [设计说明](docs/DESIGN_zh.md) |
+| 阶段与已确认里程碑 | [路线图](docs/ROADMAP_zh.md) |
+| 日常记录与维护 | [工作流程](docs/workflow_zh.md) |
+| 来源、许可与清理依据 | [来源说明](docs/SOURCES_zh.md) |
+| 给代码代理的约定 | [AGENTS.md](AGENTS.md) |
 
 ```bash
-bash scripts/train_zero1.sh 8 task=libero_uncond_2cam224_1e-4 \
-  model.compile_training_denoise=true
+# 仅使用 Python 标准库进行离线仓库检查，不启动 GPU 工作。
+python3 scripts/instruction_following/check_project.py
 ```
 
-同时支持缓存 text embedding 和在线 T5 encoding 两种训练方式。后者省略了text cache预处理，更方便，但会慢约10%。
-
-### 📦 原生支持 LeRobot 2.1 和 3.0
-
-FastWAM 现在同时支持 **LeRobot 2.1 和 LeRobot 3.0** 数据集。LeRobot 3.0
-使用 chunked parquet 和 video layout，在数据规模增大时具有更快的数据加载和
-dataset statistics 计算速度，更适合大规模机器人数据训练。
-
-从 [Hugging Face](https://huggingface.co/datasets/yuanty/LIBERO-fastwam)
-下载已发布的 LeRobot 3.0 LIBERO 数据，并选择 v3.0 data config：
-
-```bash
-huggingface-cli download yuanty/LIBERO-fastwam \
-  --repo-type dataset \
-  --include "lerobot_v30/**" \
-  --local-dir ./data
-
-python scripts/train.py task=libero_uncond_2cam224_1e-4 \
-  data=libero_2cam_lerobot_v30
-```
-
-使用其他 LeRobot 3.0 数据集时，可以复制
-`configs/data/libero_2cam_lerobot_v30.yaml`，修改其中的
-`train.dataset_dirs`，再通过 `data=<config_name>` 选择新配置。原有 LeRobot
-2.1 配置无需修改，可以继续使用。
-
-### 🧠 Optional IDM：一个模型，两种 thinking mode
-
-Optional IDM 是一个新的 FastWAM variant，在**同一个模型中支持两种推理模式**：
-
-- **IDM mode：** 先想象未来视频，再预测动作。
-- **First-frame mode (Fast-WAM)：** 省略 test-time future imagination，直接根据当前观测预测动作。
-
-从 [Hugging Face](https://huggingface.co/yuanty/fastwam) 下载已发布的 Optional IDM 权重：
-
-```bash
-huggingface-cli download yuanty/fastwam \
-  libero_optional_idm_2cam224.pt \
-  libero_optional_idm_2cam224_dataset_stats.json \
-  --local-dir ./checkpoints/fastwam_release
-```
-
-只需要训练一次 optional-IDM：
-
-```bash
-bash scripts/train_zero1.sh 8 task=libero_optional_idm_2cam224_1e-4
-```
-
-之后即可在评测时选择任一模式，无需重新训练，方便研究和比较 future
-imagination 在什么情况下有效：
-
-```bash
-python experiments/libero/run_libero_manager.py \
-  task=libero_optional_idm_2cam224_1e-4 \
-  ckpt=./checkpoints/fastwam_release/libero_optional_idm_2cam224.pt \
-  EVALUATION.dataset_stats_path=./checkpoints/fastwam_release/libero_optional_idm_2cam224_dataset_stats.json \
-  EVALUATION.sigma_shift=1.0 \
-  +EVALUATION.action_infer_mode=idm \
-  MULTIRUN.num_gpus=8
-```
-
-将 `idm` 替换为 `first_frame` 即可使用 Fast-WAM inference mode。
-
-使用 action scheduler shift `1.0` 训练的 release 权重在完整 LIBERO benchmark
-（40 个 tasks，每个 task 50 个 episodes）上的成功率如下：
-
-| 推理模式 | Spatial | Goal | Object | Long | Average |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| IDM | 99.0% | 98.6% | 99.6% | 97.0% | **98.55%** |
-| First-frame | 98.2% | 97.8% | 99.2% | 95.8% | **97.75%** |
-
-### 其他改进
-
-- 训练和评测的 action scheduler shift 默认统一为 `1.0`，实验发现 `1.0~3.0`
-  效果接近。评测原论文发布的旧 checkpoint 时，请显式设置
-  `EVALUATION.sigma_shift=5.0`，以复现原始设置。
-- LIBERO 评测升级为持久模型进程，并支持动态任务调度、坏卡隔离、失败恢复和断点续测。
-- 优化 IDM 和 Optional IDM 的纯 action 推理：`infer_action` 直接返回 action 和 video latent，
-  仅 `infer_joint` 在需要输出视频时执行 VAE decode，避免 action-only 部署中的冗余计算。
-
-## 目录
-
-- [File Structure](#file-structure)
-- [环境安装](#环境安装)
-- [模型准备](#模型准备)
-- [数据集下载](#数据集下载)
-- [使用 Release 权重推理](#使用-release-权重推理)
-- [训练](#训练)
-- [使用自己训练的权重推理](#使用自己训练的权重推理)
-- [致谢](#致谢)
-- [BibTeX](#bibtex)
-
-## File Structure
+## 目录职责
 
 ```text
-FastWAM/
-├── configs/
-│   ├── data/                 # 数据集配置（LIBERO、RoboTwin 等）
-│   ├── model/                # 模型结构与组件配置
-│   └── task/                 # 任务级配置（训练 task 名）
-├── scripts/
-│   ├── train.py
-│   ├── train_zero1.sh        # deepspeed zero1 训练入口
-│   ├── preprocess_action_dit_backbone.py  # 训练前预处理 ActionDiT backbone
-│   └── precompute_text_embeds.py  # 训练前预计算 T5 文本 embedding cache
-├── experiments/
-│   ├── libero/
-│   │   └── run_libero_manager.py
-│   └── robotwin/
-│       └── run_robotwin_manager.py
-├── src/fastwam/              # 核心代码
-├── runs/                     # 训练输出（ckpt、日志）
-├── checkpoints/              # 预训练或外部 checkpoint
-├── data/                     # data目录
-└── evaluate_results/         # 推理/评估结果
+src/fastwam/                    # 上游核心；研究改动在负责该行为的实现附近进行
+configs/                       # Hydra 模型、数据与任务配置
+scripts/                       # 训练工具；instruction_following/ 为本项目核查工具
+experiments/libero/            # 普通 LIBERO 评估，不是外部 CF 适配服务
+results/                       # 纳入 Git 的轻量历史指标与实验索引
+docs/                          # 英文与简体中文成对维护的文档
+.agents/plans/PLAN.md           # 本地唯一活动计划，不纳入 Git
 ```
 
-## 环境安装
+## 版本与归属
 
-```bash
-conda create -n fastwam python=3.10 -y
-conda activate fastwam
-pip install -U pip
-pip install torch==2.7.1+cu128 torchvision==0.22.1+cu128 --extra-index-url https://download.pytorch.org/whl/cu128
-pip install -e .
-```
+`main` 为项目可用主线；`chore/project-setup` 用于本轮整理。以后真正开始 CAG 等方法时再建 `experiment/cag` 等实验分支，独立验证并评审后再决定合并，无须长期另建官方代码分支。
 
-## 模型准备
-
-这一步同时是训练和推理的前置项。
-
-第一步，先设置 Wan 模型目录（可选，默认 `./checkpoints`）：
-
-```bash
-mkdir -p checkpoints
-export DIFFSYNTH_MODEL_BASE_PATH="$(pwd)/checkpoints"
-```
-
-第二步，预生成 ActionDiT backbone（从Wan22 DiT插值）：
-
-```bash
-# uncond (fastwam)
-python scripts/preprocess_action_dit_backbone.py \
-  --model-config configs/model/fastwam.yaml \
-  --output checkpoints/ActionDiT_linear_interp_Wan22_alphascale_1024hdim.pt \
-  --device cuda \
-  --dtype bfloat16
-```
-
-## 数据集下载
-
-### LIBERO
-
-Fast-WAM 使用的 LIBERO 预处理数据已发布到：
-
-- https://huggingface.co/datasets/yuanty/LIBERO-fastwam
-
-先下载全部压缩包，再全部解压：
-
-```bash
-mkdir -p data/libero_mujoco3.3.2
-cd data/libero_mujoco3.3.2
-
-# 下载 4 个 tar.gz 文件后执行
-for f in *.tar.gz; do
-  tar -xzf "$f"
-done
-```
-
-解压后目录结构应为：
-
-```text
-data/libero_mujoco3.3.2/
-├── libero_10_no_noops_lerobot/
-├── libero_goal_no_noops_lerobot/
-├── libero_object_no_noops_lerobot/
-└── libero_spatial_no_noops_lerobot/
-```
-
-### RoboTwin
-
-Fast-WAM 使用的 RoboTwin 预处理数据已发布到：
-
-- https://huggingface.co/datasets/yuanty/robotwin2.0-fastwam
-
-先下载全部分卷文件，再拼接并解压：
-
-```bash
-mkdir -p data/robotwin2.0
-cd data/robotwin2.0
-
-# 下载全部 robotwin2.0.tar.gz.part-* 文件后执行
-cat robotwin2.0.tar.gz.part-* | tar -xzf -
-```
-
-解压后目录结构应为：
-
-```text
-data/robotwin2.0/
-└── robotwin2.0/
-    ├── data/
-    ├── meta/
-    └── videos/
-```
-
-根目录下如果同时保留：
-
-```text
-data/robotwin2.0/dataset_stats.json
-```
-
-可直接作为本仓库当前配置使用的统计文件，也可重新计算。
-
-## 使用 Release 权重推理
-
-release 的模型权重以及对应的 dataset stats 已经发布到 [Hugging Face](https://huggingface.co/yuanty/fastwam).
-
-从 Hugging Face 下载 release 权重和 dataset stats：
-
-```bash
-pip install -U huggingface_hub
-
-huggingface-cli download yuanty/fastwam \
-  libero_uncond_2cam224.pt \
-  libero_uncond_2cam224_dataset_stats.json \
-  libero_optional_idm_2cam224.pt \
-  libero_optional_idm_2cam224_dataset_stats.json \
-  robotwin_uncond_3cam_384.pt \
-  robotwin_uncond_3cam_384_dataset_stats.json \
-  --local-dir ./checkpoints/fastwam_release
-```
-
-下载后，本地目录应为：
-
-```text
-checkpoints/fastwam_release/
-├── libero_uncond_2cam224.pt
-├── libero_uncond_2cam224_dataset_stats.json
-├── libero_optional_idm_2cam224.pt
-├── libero_optional_idm_2cam224_dataset_stats.json
-├── robotwin_uncond_3cam_384.pt
-└── robotwin_uncond_3cam_384_dataset_stats.json
-```
-
-`LIBERO` benchmark 评测前，请先按 [LIBERO 官方仓库](https://github.com/Lifelong-Robot-Learning/LIBERO) 安装环境：
-最后一步执行：
-
-```bash
-pip install mujoco==3.3.2
-```
-
-`mujoco` 环境和 LIBERO 数据版本相关，最好保持一致。
-
-我们已经把 `RoboTwin` 评测相关代码copy到了 `third_party/RoboTwin`。
-但仍需按 [RoboTwin 官方仓库](https://github.com/RoboTwin-Platform/RoboTwin) 中的教程完成环境安装并下载相关assets：
-再创建 policy 软链接：
-
-```bash
-ln -sfn "$(pwd)/experiments/robotwin/fastwam_policy" "$(pwd)/third_party/RoboTwin/policy/fastwam_policy"
-```
-
-一键评测 release 的 LIBERO 权重：
-
-当前 `LIBERO` / `RoboTwin` 的评测 manager 默认使用 `8` 张 GPU
-（`configs/sim_libero.yaml` 和 `configs/sim_robotwin.yaml` 中的
-`MULTIRUN.num_gpus=8`）。
-如果你想用更少的卡，直接在命令行里传更小的值，例如
-`MULTIRUN.num_gpus=4`。
-
-```bash
-python experiments/libero/run_libero_manager.py \
-  task=libero_uncond_2cam224_1e-4 \
-  ckpt=./checkpoints/fastwam_release/libero_uncond_2cam224.pt \
-  EVALUATION.dataset_stats_path=./checkpoints/fastwam_release/libero_uncond_2cam224_dataset_stats.json \
-  EVALUATION.sigma_shift=5.0 \
-  MULTIRUN.num_gpus=8
-```
-
-一键评测 release 的 RoboTwin 权重：
-
-```bash
-python experiments/robotwin/run_robotwin_manager.py \
-  task=robotwin_uncond_3cam_384_1e-4 \
-  ckpt=./checkpoints/fastwam_release/robotwin_uncond_3cam_384.pt \
-  EVALUATION.dataset_stats_path=./checkpoints/fastwam_release/robotwin_uncond_3cam_384_dataset_stats.json \
-  EVALUATION.sigma_shift=5.0 \
-  MULTIRUN.num_gpus=8
-```
-
-为了加速 RoboTwin 评测，我们在 [`configs/sim_robotwin.yaml`](./configs/sim_robotwin.yaml) 中打开了 `EVALUATION.skip_get_obs_within_replan=true`。
-它会在一次 replan 窗口内连续执行一个 action chunk 时跳过 RGB 渲染，评测更快，但保存下来的视频帧率会低。
-如果想保存完整视频，可以把它设为 `false`。
-
-**注意：**我们测试用的是**unseen**指令，这点和Motus对齐。而[Lingbot-VA](https://github.com/Robbyant/lingbot-va/blob/661d52a59dc634a650efcd10a79d06bbb17ea81f/evaluation/robotwin/eval_polict_client_openpi.py#L308)使用的是**seen**，你可以尝试设置`EVALUATION.instruction_type=seen`来使用**seen**指令，理论上会提高一两个点。
-
-## 训练
-
-### 1) 训练前先预计算 T5 embedding cache
-
-使用 `scripts/precompute_text_embeds.py`，按训练 task 预计算：
-
-```bash
-# LIBERO
-python scripts/precompute_text_embeds.py task=libero_uncond_2cam224_1e-4
-
-# RoboTwin
-python scripts/precompute_text_embeds.py task=robotwin_uncond_3cam_384_1e-4
-```
-
-如需多卡可用：
-
-```bash
-torchrun --standalone --nproc_per_node=8 scripts/precompute_text_embeds.py task=libero_uncond_2cam224_1e-4
-```
-
-
-### 2) 训练（以 fastwam 为例）
-
-首次跑某个新任务时，请先把对应 `configs/data/*.yaml` 里的 `pretrained_norm_stats` 设为 `null`。
-跑完一次训练后，会在当前 run 目录生成 `dataset_stats.json`（例如 `runs/{task_name}/{run_id}/dataset_stats.json`），
-后续就可以把 `pretrained_norm_stats` 改成该文件路径。
-
-```bash
-# LIBERO
-bash scripts/train_zero1.sh 8 task=libero_uncond_2cam224_1e-4
-
-# RoboTwin
-bash scripts/train_zero1.sh 8 task=robotwin_uncond_3cam_384_1e-4
-```
-
-对于LIBERO，我们使用单机8卡训练。对于RoboTwin，我们使用了64卡来加速训练，你可以尝试调小卡数和训练总epoch数。
-
-## 使用自己训练的权重推理
-
-`mujoco` 环境和 LIBERO 数据版本相关，最好保持一致。之后再运行 LIBERO 评测：
-
-```bash
-# LIBERO
-python experiments/libero/run_libero_manager.py task={task_name} ckpt={ckpt_path}
-```
-
-我们已经把 `RoboTwin` 评测相关代码copy到了 `third_party/RoboTwin`。
-但仍需按 [RoboTwin 官方仓库](https://github.com/RoboTwin-Platform/RoboTwin) 中的教程完成安装并下载相关assets：
-再创建 policy 软链接：
-
-```bash
-ln -sfn "$(pwd)/experiments/robotwin/fastwam_policy" "$(pwd)/third_party/RoboTwin/policy/fastwam_policy"
-```
-
-之后再运行 RoboTwin 评测：
-
-```bash
-python experiments/robotwin/run_robotwin_manager.py task={task_name} ckpt={ckpt_path}
-```
-
-
-常用 `task_name` 示例：
-
-```text
-libero_uncond_2cam224_1e-4
-robotwin_uncond_3cam_384_1e-4
-```
-
-## 致谢
-
-本仓库中的 RoboTwin 评测代码基于官方 [RoboTwin 仓库](https://github.com/RoboTwin-Platform/RoboTwin) 适配而来。感谢 RoboTwin 团队公开其代码仓库和相关 assets。
-
-## BibTeX
-
-如果你觉得我们的工作有帮助，欢迎引用：
-
-```bibtex
-@article{yuan2026fastwam,
-  title={Fast-WAM: Do World Action Models Need Test-time Future Imagination?},
-  author={Tianyuan Yuan and Zibin Dong and Yicheng Liu and Hang Zhao},
-  journal={arXiv preprint arXiv:2603.16666},
-  year={2026},
-  url={https://arxiv.org/abs/2603.16666}
-}
-```
+`upstream/main` 与 `upstream-base-7faa711` 用于定位导入的上游代码；起点标签**不是**已验证的实验基线。详情见[来源记录](docs/SOURCES_zh.md)。保留原始 Git 历史与 [MIT 许可证](LICENSE)。Fast-WAM 作者为 Tianyuan Yuan、Zibin Dong、Yicheng Liu、Hang Zhao，见[论文](https://arxiv.org/abs/2603.16666)。本项目新增工作与官方能力分开署名和说明。

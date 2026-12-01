@@ -1,0 +1,25 @@
+# Research specification
+
+[简体中文](SPEC_zh.md) · [Home](../README.md)
+
+## Scope
+
+S1. Improve Fast-WAM instruction following on LIBERO / LIBERO-CF without constructing counterfactual training demonstrations. Reusing existing demonstration data, inference interventions and auxiliary objectives are candidates, not implemented results. VPP2 and GR00T2 are reading candidates from the user's supervisor; their exact versions and applicability require source review before adoption.
+
+S2. LIBERO / LIBERO-CF are the current evidence base, not a permanent benchmark restriction; other benchmarks may be added as research needs arise. Establish reliable evaluation before comparing methods. Astra integration is a later stage. CaP-X learning is background, not a mandate to migrate this repository to a code-generating agent architecture.
+
+## Acceptance
+
+A1. Freeze benchmark/BDDL/condition versions, exact model-input strings and text-cache keys, checkpoint and normalization-stat hashes, action preprocessing, inference settings, seeds/initial states, task IDs, trial counts and timeout policy. Unknown historical fields remain UNKNOWN.
+
+A2. Report target contact (FG), faithful success (FS), designated old-target contact/success (BG/BS), counts and denominators per suite/task. Contact is not full grounding. Compound instructions require all required predicates; single-condition historical scores retain their caveats. Never substitute top-level any-condition success for FS.
+
+A3. Compare methods on paired initial states and a fixed budget, retaining all prescribed failures. Separate paraphrase robustness, target switching, destination following and manipulation. Preserve ordinary-LIBERO capability checks. Development tasks must be separate from final evaluation; freeze metrics and meaningful improvement/acceptable regression criteria before a method run. No numerical improvement threshold has been approved yet.
+
+A4. Engineering status: PASS / FAIL / NOT_RUN / BLOCKED / INCOMPLETE. Scientific assessment: SUPPORTED / REFUTED / INCONCLUSIVE, with evidence and comparison scope. A smoke test is not evidence of improved policy quality; rollout episodes are not independent training seeds.
+
+A5. Completion requires targeted checks, related documentation updates, preserved raw evidence and explicit limits. Historical results must never be attached to the current code commit retrospectively.
+
+## Maintenance scope
+
+Maintain English and Simplified Chinese public docs together; machine-readable metrics are shared. Keep Git history, license notices, Fast-WAM core, LIBERO training/evaluation and relevant model variants. The user authorized removing RoboTwin-exclusive files on 2026-12-01. Shared model/data/training capabilities remain available for future benchmarks. Keep weights, datasets, environments, credentials and bulk videos outside tracked Git content.

@@ -1,0 +1,3 @@
+experiment_id,benchmark,method,status,episodes,successes,biased_successes,code_commit,checkpoint_sha256,evidence,limitations
+E001,LIBERO,released_fastwam,REPORT_ONLY,400,388,,UNKNOWN,UNKNOWN,docs/research_log.md,Historical report; current checkout not validated; environment differs from E002
+E002,LIBERO-CF,released_fastwam,COMPLETED_WITH_CAVEATS,500,40,226,UNKNOWN,UNKNOWN,results/libero_cf_baseline/suite_metrics.json,"Spatial 14/15 prompt provenance unresolved; flags reconstructed, not simulator replay; Long compound-goal caveat"
