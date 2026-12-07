@@ -3,6 +3,9 @@
 当前用户指令优先；历史、路线图和候选方法不扩大授权。公共文档同步英文和简体中文。
 User instructions take precedence; history, roadmaps and candidates grant no additional authorization. Maintain paired English/Simplified Chinese public docs.
 
+2026-12-07 当前任务：V2 的 LDS 主线，排除 TF-CAG；先完成初始化，随后目标为 A800 上50–100次完整更新。HPC 工作根 `~/project/fastwam-instruction-following`，旧 `~/fastwam_work` 保留。`.agents/plans/PLAN.md` 现作为唯一共享活动计划随 Git 保存；Mac/HPC 是同一文件的同步副本，不独立维护两套待办。主 Agent 统一整合，子 Agent 按明确范围只读核查或独占文件实施。当前指令已授权项目记录同步 GitHub，原始附件、连接配置、数据/权重仍不入 Git。
+Current task: the V2 LDS route without TF-CAG, initialization first and 50–100 full A800 updates later. Keep the old deployment. Track the single active PLAN through Git; Mac/HPC hold synchronized copies. The main agent owns integration and scoped delegation. GitHub synchronization is now authorized; raw attachments, connection settings, data and weights stay outside Git.
+
 1. 先验证 Mac 与实际仓库路径，再核对分支、HEAD、工作区、暂存区及远程跟踪；读 README_zh.md、docs/SPEC_zh.md 与本地 `.agents/plans/PLAN.md` §0。架构读 DESIGN，阶段读 ROADMAP，来源读 SOURCES。新 checkout 无 PLAN 时按当前任务创建唯一计划。
    Verify Mac/path, branch, HEAD, working/index changes and remote tracking first. Read README, SPEC and local PLAN §0; consult DESIGN/ROADMAP/SOURCES as relevant. Create a missing plan for the active task.
 2. 主线是先可靠评估 Fast-WAM 语言遵循，再研究不新增反事实训练示范的改进，之后接 Astra；当前用 LIBERO/CF。先定位调用链、缓存与状态归属，在负责行为处修改，不堆平行 *_new.py。
@@ -25,5 +28,5 @@ User instructions take precedence; history, roadmaps and candidates grant no add
     Local commits are authorized within the explicit task. Inspect cumulative/index diffs and ownership; run offline maintenance and relevant checks. No empty commits; isolate parallel work if authorized.
 11. “项目收尾”含本地 commit、不 push；“同步项目”正常 push origin 对应分支、不合并 main；“合并主线并上传”在必要验收完成后合并并正常 push origin/main。push 后核实远端 commit；失败保留本地提交。不 force push、不改历史、不向 upstream 推送、不自动合并上游或发布。
     These phrases grant only their stated scope. Verify remote commits after a push; preserve local commits on failure. No force push/history rewrite/upstream push/automatic upstream merge or release.
-12. 仅明确任务/交接/实验或 HPC 通知触发维护；不假定可见全部聊天与文件。无后台监控，周期任务需另行明确并实际配置。Git 外保存数据/权重/环境/凭据/大量视频及 .agents/plans/、.agents/runs/。完成时报告真实验证范围、版本/产物/限制、分支/commit/push/合并状态、连接状态与最少缺失信息。
+12. 仅明确任务/交接/实验或 HPC 通知触发维护；不假定可见全部聊天与文件。无后台监控，周期任务需另行明确并实际配置。Git 外保存数据/权重/环境/凭据/大量视频及 .agents/runs/；仅共享活动 .agents/plans/PLAN.md 纳入 Git。完成时报告真实验证范围、版本/产物/限制、分支/commit/push/合并状态、连接状态与最少缺失信息。
     Maintenance is notification-driven, not continuous monitoring. Keep heavy/local artifacts outside Git. Report actual evidence, limitations, version/destination and access states.

@@ -14,7 +14,7 @@ Later: environment observations + exact instruction → policy client/server →
 
 ## Records
 
-The experiment index locates runs; historical task/suite files contain counts. Research notes explain interpretation. ROADMAP tracks durable stages; the ignored local PLAN holds the only active todo list. English/Chinese prose carries the same conclusions; numeric evidence is not duplicated between languages.
+The experiment index locates runs; historical task/suite files contain counts. Research notes explain interpretation. ROADMAP tracks durable stages; the Git-tracked `.agents/plans/PLAN.md` holds the only active task/handoff state shared by Mac, HPC and GitHub. English/Chinese prose carries the same conclusions; numeric evidence is not duplicated between languages.
 
 `check_project.py` checks documentation links and evidence consistency offline. `audit_cf.py` reconstructs historical flags from explicit rollout and condition paths; it does not run a simulator, train a model, inspect videos or validate prompt delivery. No automatic HPC launcher, integrated run-receipt wrapper or background scheduler is implemented in this setup. Existing upstream training-state and task-skipping code is inspected below; end-to-end recovery is not validated.
 

@@ -6,6 +6,8 @@ A personal research project based on [Fast-WAM](https://github.com/yuantianyuan0
 
 Maintenance uses explicit task handoffs and local commits within the authorized scope; see [workflow](docs/workflow.md). Run/attempt records are manual; HPC connection, CF execution and cross-node recovery require separate verification. No background monitoring is configured.
 
+Current route: **LDS adaptation → 50–100 full optimizer updates on one A800 → controlled efficacy evaluation**. TF-CAG is excluded. Read [the single active plan](.agents/plans/PLAN.md) for current state and gates. Source and lightweight records synchronize through GitHub; datasets, weights and private machine settings remain outside Git. Initialization does not launch training.
+
 ## Goals and current evidence
 
 - Improve instruction following without constructing counterfactual training demonstrations. Counterfactual **evaluation** remains part of the protocol.
@@ -42,11 +44,11 @@ scripts/                       # Training tools; instruction_following/ contains
 experiments/libero/            # Ordinary LIBERO evaluation, not the external CF adapter
 results/                       # Small tracked historical metrics and experiment index
 docs/                          # Paired English / Simplified Chinese documentation
-.agents/plans/PLAN.md           # Local active plan, ignored by Git
+.agents/plans/PLAN.md           # Single shared active plan, tracked by Git
 ```
 
 ## Versioning and attribution
 
-`main` is the usable project line; `chore/project-setup` is temporary setup work. Future method branches such as `experiment/cag` are created when work starts, evaluated separately, and merged only after review. No dedicated permanent upstream branch is needed.
+`main` is the usable project line; `chore/project-setup` is temporary setup work. Future method branches such as `experiment/lds-a800` are created when work starts, evaluated separately, and merged only after review. No dedicated permanent upstream branch is needed.
 
 `upstream/main` and `upstream-base-7faa711` identify the imported upstream source. The tag is **not** a validated experimental baseline. See [source provenance](docs/SOURCES.md). Original Git history and [MIT license](LICENSE) are retained. Fast-WAM authors: Tianyuan Yuan, Zibin Dong, Yicheng Liu and Hang Zhao; [paper](https://arxiv.org/abs/2603.16666). New research work must be attributed separately from upstream capabilities.

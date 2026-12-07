@@ -2,6 +2,8 @@
 
 [简体中文](workflow_zh.md) · [Home](../README.md)
 
+2026-12-07 synchronization update: `.agents/plans/PLAN.md` is now the single Git-tracked lightweight task/handoff record; local and HPC copies must be synchronized rather than independently edited. Other `.agents` run logs, source attachments and access configuration stay ignored. This supersedes older references to an ignored/local-only active plan. The main agent owns plan/integration; sub-agents receive explicit scope, file ownership and evidence requirements. Current user instructions authorize GitHub synchronization; no training or background monitoring is authorized by this change.
+
 ## Responsibilities and one source of truth
 
 | Record | Responsibility | Update trigger |
@@ -9,7 +11,7 @@
 | SPEC | Scope, constraints, acceptance | Requirements change or protocol is frozen |
 | DESIGN | Actual architecture, interfaces and data flow | Implementation or verified capability changes |
 | ROADMAP | Durable stages and confirmed milestones | Stage outcome or direction changes |
-| Local `.agents/plans/PLAN.md` §0 | Only active task, progress, todo and handoff | Progress, interruption or handoff |
+| Shared `.agents/plans/PLAN.md` §0 | Only active task, progress, todo and handoff | Progress, interruption or handoff |
 | research_log | Hypotheses, interpretation, negative results, limitations | Evidence changes research judgment |
 | results/experiment_index.csv | Real/historical experiments and evidence | Real results become available; update an existing run rather than duplicating it |
 | SOURCES | Origins, versions, licenses, dependency decisions | Sources or dependencies change |

@@ -8,6 +8,8 @@ S1. Improve Fast-WAM instruction following on LIBERO / LIBERO-CF without constru
 
 S2. LIBERO / LIBERO-CF are the current evidence base, not a permanent benchmark restriction; other benchmarks may be added as research needs arise. Establish reliable evaluation before comparing methods. Astra integration is a later stage. CaP-X learning is background, not a mandate to migrate this repository to a code-generating agent architecture.
 
+S3. The adopted near-term route is V2 LDS adaptation (L1–L3), followed by a single-A800 feasibility gate of 50–100 actual optimizer updates. Each update includes original video/action and localization losses, preserves action-loss gradients into video LoRA, and requires memory/timing, finite gradients, parameter-change and save/reload/continue evidence. Engineering success does not imply benchmark gains. TF-CAG, C1–C5 and LDS+CAG are excluded. No new counterfactual action demonstrations: alternative-instruction localization queries without action ground truth receive localization supervision only. See the [single active plan](../.agents/plans/PLAN.md). The current initialization turn authorizes no training.
+
 ## Acceptance
 
 A1. Freeze benchmark/BDDL/condition versions, exact model-input strings and text-cache keys, checkpoint and normalization-stat hashes, action preprocessing, inference settings, seeds/initial states, task IDs, trial counts and timeout policy. Unknown historical fields remain UNKNOWN.

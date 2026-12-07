@@ -6,6 +6,8 @@
 
 维护由明确任务交接触发，授权范围内可本地提交，见[工作流程](docs/workflow_zh.md)。run/attempt 记录目前为人工维护；HPC 连接、CF 执行与跨节点恢复须分别核实。未配置后台监控。
 
+当前主线：**LDS 适配 → 单卡 A800 的50–100次完整优化器更新 → 受控效果验证**。TF-CAG 已排除。当前状态和验收见[唯一活动计划](.agents/plans/PLAN.md)。源码与轻量记录经 GitHub 同步；数据、权重和机器连接设置留在 Git 外。初始化不启动训练。
+
 ## 目标与当前证据
 
 - 在不构造反事实训练示范的前提下提升语言遵循；仍使用反事实任务进行**评估**。
@@ -42,11 +44,11 @@ scripts/                       # 训练工具；instruction_following/ 为本项
 experiments/libero/            # 普通 LIBERO 评估，不是外部 CF 适配服务
 results/                       # 纳入 Git 的轻量历史指标与实验索引
 docs/                          # 英文与简体中文成对维护的文档
-.agents/plans/PLAN.md           # 本地唯一活动计划，不纳入 Git
+.agents/plans/PLAN.md           # 唯一共享活动计划，随 Git 保存
 ```
 
 ## 版本与归属
 
-`main` 为项目可用主线；`chore/project-setup` 用于本轮整理。以后真正开始 CAG 等方法时再建 `experiment/cag` 等实验分支，独立验证并评审后再决定合并，无须长期另建官方代码分支。
+`main` 为项目可用主线；`chore/project-setup` 用于本轮整理。以后真正开始 LDS 方法时再建 `experiment/lds-a800` 等实验分支，独立验证并评审后再决定合并，无须长期另建官方代码分支。
 
 `upstream/main` 与 `upstream-base-7faa711` 用于定位导入的上游代码；起点标签**不是**已验证的实验基线。详情见[来源记录](docs/SOURCES_zh.md)。保留原始 Git 历史与 [MIT 许可证](LICENSE)。Fast-WAM 作者为 Tianyuan Yuan、Zibin Dong、Yicheng Liu、Hang Zhao，见[论文](https://arxiv.org/abs/2603.16666)。本项目新增工作与官方能力分开署名和说明。

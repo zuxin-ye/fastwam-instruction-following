@@ -52,3 +52,8 @@ envs/
 !/.agents/docs/
 /.codex/
 /.claude/
+
+# Shared lightweight active plan; private sources, runs and access remain ignored
+!/.agents/plans/
+/.agents/plans/*
+!/.agents/plans/PLAN.md
