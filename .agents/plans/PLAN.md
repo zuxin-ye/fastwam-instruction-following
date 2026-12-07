@@ -2,6 +2,8 @@
 
 ## §0 进度与交接 / Current state and handoff
 
+- **初始化验收 / Initialization acceptance：PASS**（2026-12-07，America/Toronto）。交付版本 `4b7c77e5048edf01aa21ab9f9743d0e4bb700313` 已由 Mac 提交、正常 push 至 GitHub `chore/project-setup`，并在 HPC 新根检出；三处 HEAD 一致，Mac/HPC 离线项目检查 PASS，PLAN 的 SHA256 一致。后续本条记录更新仍同步同一分支；实际最新版本查询 HEAD。未合并 main，旧仓库/部署保留，GPU 训练 NOT_RUN。/ The delivery revision matched on Mac, GitHub and HPC; offline checks and plan hashes passed. This acceptance note is synchronized on the same branch; query HEAD for the latest record revision. Main was not merged and no training ran.
+
 - **当前目标 / Goal**：按 V2 的 LDS 主线提升 Fast-WAM 语言遵循；最近目标是单卡 A800 完成 50–100 次完整优化器更新。TF-CAG、C1–C5、LDS+CAG 均排除；RoboTwin 不因 V2 可选列表恢复。/ Follow the V2 LDS route toward instruction following; immediate target: 50–100 full optimizer updates on one A800. TF-CAG and its combinations are excluded; RoboTwin is not reintroduced.
 - **本轮边界 / This turn**：仅初始化、只读盘点、保存文档和 Git 同步；不训练、不推理、不安装依赖、不下载大数据、不终止现有进程。后续节点是建议，不是本轮执行授权。/ Initialization, read-only inspection, documentation and Git synchronization only. Future milestones do not authorize execution in this turn.
 - **已验证 / Verified**：现有 SSH socket 可复用；GPU 为 A800-SXM4-80GB（81920 MiB），驱动 570.86.10。新项目根为 HPC `~/project/fastwam-instruction-following`；旧部署 `~/fastwam_work` 保留。旧 FastWAM `main` 为 `7faa71108368fbb3b6885649f112af607427a2d4`、干净；LIBERO `8f1084e3132a39270c3a13ebe37270a43ece2a01`；VLA-CF `8280a500a01f7f7d45efe202cb416ca362aa8c1a` 有未跟踪 `eval/main_cf_resume_ood.py`，归属未确认、不修改。/ Socket and GPU verified. Preserve the old deployment and its untracked work.
