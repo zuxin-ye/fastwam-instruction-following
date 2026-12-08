@@ -10,6 +10,7 @@ from fastwam.utils.logging_config import get_logger
 from .action_dit import ActionDiT
 from .helpers.loader import load_wan22_ti2v_5b_components
 from .mot import MoT
+from .lds import add_video_attention_lora, grounding_loss, LoRALinear
 from .schedulers.scheduler_continuous import WanContinuousFlowMatchScheduler
 
 logger = get_logger(__name__)
@@ -89,6 +90,82 @@ class FastWAM(torch.nn.Module):
         self.mot.compile_training_layers = self.compile_training_denoise
 
         self.to(self.device)
+
+    def enable_lds(self, rank=4, layers=(4, 14, 24), lambda_localization=0.25,
+                   checkpointing=True, camera="left"):
+        if getattr(self, "lds_enabled", False):
+            raise RuntimeError("LDS is already enabled")
+        layers = sorted(set(int(x) for x in layers))
+        if not layers or min(layers) < 0 or max(layers) >= len(self.video_expert.blocks):
+            raise ValueError("Grounding layers must select existing video blocks")
+        if not float(lambda_localization) > 0:
+            raise ValueError("Localization coefficient must be positive")
+        self.lds_config = dict(rank=int(rank), layers=layers,
+                               lambda_localization=float(lambda_localization),
+                               checkpointing=bool(checkpointing), camera=camera)
+        add_video_attention_lora(self.video_expert, int(rank))
+        dim = self.video_expert.patch_embedding.out_channels
+        self.grounding_heads = nn.ModuleDict({str(layer): nn.Linear(dim, 1, device=self.device)
+                                               for layer in layers})
+        self.lds_enabled = True
+        self.last_loss_tensors = {}
+        self.mot.mot_checkpoint_mixed_attn = bool(checkpointing)
+        self.mot.compile_training_layers = False
+        self.compile_training_denoise = False
+        self.configure_lds_trainable()
+        return self
+
+    def configure_lds_trainable(self):
+        if not getattr(self, "lds_enabled", False):
+            raise RuntimeError("Call enable_lds before configuring trainable parameters")
+        self.requires_grad_(False)
+        self.mot.train()
+        self.vae.eval()
+        if self.text_encoder is not None:
+            self.text_encoder.eval()
+        for module in self.video_expert.modules():
+            if isinstance(module, LoRALinear):
+                module.lora_A.requires_grad_(True)
+                module.lora_B.requires_grad_(True)
+        self.grounding_heads.train()
+        self.grounding_heads.requires_grad_(True)
+
+    def clear_loss_tensors(self):
+        self.last_loss_tensors = {}
+
+    def localization_only(self, sample):
+        """Explicitly labeled current-image query; no action/video FM labels fabricated."""
+        self.clear_loss_tensors()
+        if not getattr(self, "lds_enabled", False):
+            raise RuntimeError("Localization requires enable_lds")
+        latents = sample.get("input_latents")
+        if latents is None or latents.ndim != 5 or latents.shape[2] != 1:
+            raise ValueError("Localization query requires input_latents [B,C,1,H,W]")
+        latents = latents.to(device=self.device, dtype=self.torch_dtype)
+        context = sample["context"].to(device=self.device, dtype=self.torch_dtype)
+        context_mask = sample["context_mask"].to(device=self.device, dtype=torch.bool)
+        proprio = sample.get("proprio")
+        if self.proprio_encoder is not None:
+            if proprio is None:
+                raise ValueError("Query must supply proprio when the checkpoint uses it")
+            if proprio.ndim == 3:
+                proprio = proprio[:, 0]
+            context, context_mask = self._append_proprio_to_context(context, context_mask, proprio)
+        timestep = torch.zeros(latents.shape[0], device=self.device, dtype=self.torch_dtype)
+        tokens, _, tmod, ctx, ctxmask, freqs, f, h, w, _ = self.video_expert.prepare(
+            x=latents, timestep=timestep, context=context, context_mask=context_mask,
+            fuse_vae_embedding_in_latents=True)
+        mask = self.video_expert.build_video_to_video_mask(tokens.shape[1], h*w, self.device)
+        features = self.mot.forward_video_features(tokens, freqs, tmod, ctx, ctxmask, mask,
+                                                    self.lds_config["layers"])
+        valid = sample["grounding_valid"].to(device=self.device, dtype=torch.bool)
+        if self.lds_config["camera"] == "left" and valid[..., w//2:].any():
+            raise ValueError("Left-camera grounding must not supervise the wrist-camera half")
+        loss = grounding_loss(features, self.grounding_heads, self.lds_config["layers"],
+                              sample["grounding_target"], valid, (h, w), sample.get("grounding_weight"))
+        self.last_loss_tensors = {"localization": loss}
+        weighted = loss * self.lds_config["lambda_localization"]
+        return weighted, {"loss_localization": float(loss.detach())}
 
     @classmethod
     def from_wan22_pretrained(
@@ -283,14 +360,25 @@ class FastWAM(torch.nn.Module):
         return frames
 
     def build_inputs(self, sample, tiled: bool = False):
-        video = sample["video"]
+        video = sample.get("video")
+        precomputed = sample.get("input_latents")
         proprio = sample.get("proprio", None)
-        if video.ndim != 5:
+        if video is None and precomputed is None:
+            raise ValueError("Provide video or frozen VAE input_latents")
+        if precomputed is not None:
+            if precomputed.ndim != 5:
+                raise ValueError("input_latents must be [B,C,T,H,W]")
+            batch_size = precomputed.shape[0]
+            # The actual sampled video length, not the raw action-horizon metadata.
+            num_frames = int(sample.get("video_num_frames", (precomputed.shape[2]-1)*4+1))
+            height, width = precomputed.shape[-2]*8, precomputed.shape[-1]*8
+        elif video.ndim != 5:
             raise ValueError(f"`sample['video']` must be 5D [B, 3, T, H, W], got shape {tuple(video.shape)}")
-        if video.shape[1] != 3:
+        if video is not None and video.shape[1] != 3:
             raise ValueError(f"`sample['video']` channel dimension must be 3, got shape {tuple(video.shape)}")
 
-        batch_size, _, num_frames, height, width = video.shape
+        if precomputed is None:
+            batch_size, _, num_frames, height, width = video.shape
         if height % 16 != 0 or width % 16 != 0:
             raise ValueError(
                 f"Video spatial dims must be multiples of 16, got H={height}, W={width}"
@@ -336,8 +424,11 @@ class FastWAM(torch.nn.Module):
                     f"got {tuple(image_is_pad.shape)} vs expected ({batch_size}, {num_frames})"
                 )
         
-        input_video = video.to(device=self.device, dtype=self.torch_dtype, non_blocking=True)
-        input_latents = self._encode_video_latents(input_video, tiled=tiled)
+        if precomputed is None:
+            input_video = video.to(device=self.device, dtype=self.torch_dtype, non_blocking=True)
+            input_latents = self._encode_video_latents(input_video, tiled=tiled)
+        else:
+            input_latents = precomputed.to(device=self.device, dtype=self.torch_dtype, non_blocking=True)
         context = sample.get("context")
         context_mask = sample.get("context_mask")
         if context is None and context_mask is None:
@@ -351,8 +442,9 @@ class FastWAM(torch.nn.Module):
         first_frame_latents = None
         fuse_flag = False
         if getattr(self.video_expert, "fuse_vae_embedding_in_latents", False):
-            first_frame_latents = input_latents[:, :, 0:1]
-            fuse_flag = True
+            first_frame_latents = sample.get("first_frame_latents", input_latents[:, :, 0:1])
+            first_frame_latents = first_frame_latents.to(device=self.device, dtype=self.torch_dtype)
+            fuse_flag = bool(sample.get("fuse_vae_embedding_in_latents", True))
 
         if context.ndim != 3 or context_mask.ndim != 2:
             raise ValueError(
@@ -520,6 +612,7 @@ class FastWAM(torch.nn.Module):
         )
 
     def training_loss(self, sample, tiled: bool = False):
+        self.clear_loss_tensors()
         inputs = self.build_inputs(sample, tiled=tiled)
         input_latents = inputs["input_latents"]
         batch_size = input_latents.shape[0]
@@ -600,7 +693,9 @@ class FastWAM(torch.nn.Module):
         )
         loss_action = (action_loss_per_sample * action_weight).mean()
 
-        loss_total = self.loss_lambda_video * loss_video + self.loss_lambda_action * loss_action
+        self.last_loss_tensors = {"video": self.loss_lambda_video * loss_video,
+                                  "action": self.loss_lambda_action * loss_action}
+        loss_total = self.last_loss_tensors["video"] + self.last_loss_tensors["action"]
         loss_dict = {
             "loss_video": self.loss_lambda_video * float(loss_video.detach().item()),
             "loss_action": self.loss_lambda_action * float(loss_action.detach().item()),
@@ -1204,12 +1299,19 @@ class FastWAM(torch.nn.Module):
         }
         if self.proprio_encoder is not None:
             payload["proprio_encoder"] = self.proprio_encoder.state_dict()
+        if getattr(self, "lds_enabled", False):
+            payload["lds_config"] = self.lds_config
+            payload["grounding_heads"] = self.grounding_heads.state_dict()
         if optimizer is not None:
             payload["optimizer"] = optimizer.state_dict()
         torch.save(payload, path)
 
     def load_checkpoint(self, path, optimizer=None):
         payload = torch.load(path, map_location="cpu")
+        if "lds_config" in payload and not getattr(self, "lds_enabled", False):
+            self.enable_lds(**payload["lds_config"])
+        if "grounding_heads" in payload:
+            self.grounding_heads.load_state_dict(payload["grounding_heads"], strict=True)
         if "mot" in payload:
             self.mot.load_state_dict(payload["mot"], strict=False)
         elif "dit" in payload:

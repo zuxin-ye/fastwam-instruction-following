@@ -4,6 +4,7 @@ from typing import Dict, Optional
 
 import torch
 import torch.nn as nn
+from torch.utils.checkpoint import checkpoint
 
 from .wan_video_dit import flash_attention, modulate, rope_apply
 from fastwam.utils.logging_config import get_logger
@@ -25,9 +26,7 @@ class MoT(nn.Module):
 
         self.mixtures = nn.ModuleDict(mixtures)
         self.expert_order = list(self.mixtures.keys())
-        if mot_checkpoint_mixed_attn:
-            raise ValueError("Wan MoT gradient checkpointing is not supported by the compiled tensor core.")
-        self.mot_checkpoint_mixed_attn = False
+        self.mot_checkpoint_mixed_attn = bool(mot_checkpoint_mixed_attn)
         self.compile_training_layers = False
 
         first_expert = self.mixtures[self.expert_order[0]]
@@ -50,17 +49,6 @@ class MoT(nn.Module):
                     "All experts must have same attn_head_dim; "
                     f"got {self.attn_head_dim} and {expert.attn_head_dim}"
                 )
-        checkpointed_experts = [
-            name
-            for name in self.expert_order
-            if bool(getattr(self.mixtures[name], "use_gradient_checkpointing", False))
-        ]
-        if checkpointed_experts:
-            raise ValueError(
-                "Wan expert gradient checkpointing is not supported by the compiled tensor core: "
-                f"{checkpointed_experts}."
-            )
-        
         logger.info(f"Initialized MoT with experts: {self.expert_order}, num_layers={self.num_layers}")
         for name in self.expert_order:
             expert = self.mixtures[name]
@@ -525,6 +513,31 @@ class MoT(nn.Module):
             cache_v_list.append(v)
         return cache_k_list, cache_v_list
 
+    def forward_video_features(self, video_tokens, video_freqs, video_t_mod,
+                               video_context, video_context_mask, attention_mask, layers):
+        """Differentiable video-only query; never routes fake actions into supervision."""
+        expert = self.mixtures["video"]
+        x = video_tokens
+        features = []
+        for layer_idx, block in enumerate(expert.blocks):
+            def run_layer(tokens, block=block):
+                q, k, v, residual, gate, shift, scale, mlp_gate, _ = self._build_expert_attention_io(
+                    expert=expert, block=block, x=tokens, freqs=video_freqs, t_mod=video_t_mod)
+                mixed = flash_attention(q=q, k=k, v=v, num_heads=self.num_heads, ctx_mask=attention_mask)
+                return self._apply_expert_post_block_tensor(
+                    block=block, residual_x=residual, mixed_attn_out=mixed, gate_msa=gate,
+                    shift_mlp=shift, scale_mlp=scale, gate_mlp=mlp_gate,
+                    context=video_context, context_mask=video_context_mask)
+            if self.training and self.mot_checkpoint_mixed_attn and torch.is_grad_enabled():
+                x = checkpoint(run_layer, x, use_reentrant=False)
+            else:
+                x = run_layer(x)
+            if layer_idx in layers:
+                features.append(x)
+            if layer_idx >= max(layers):
+                break
+        return features
+
     def forward_action_with_video_cache_tensor(
         self,
         action_tokens: torch.Tensor,
@@ -690,6 +703,20 @@ class MoT(nn.Module):
                 if self.training and self.compile_training_layers
                 else self._forward_joint_layer
             )
+            if self.training and self.mot_checkpoint_mixed_attn and self.compile_training_layers:
+                raise ValueError("Choose eager checkpointing or compiled layers, not both")
+            if self.training and self.mot_checkpoint_mixed_attn and torch.is_grad_enabled():
+                def checkpoint_layer(v, a, vb=self.mixtures["video"].blocks[layer_idx], ab=self.mixtures["action"].blocks[layer_idx]):
+                    return self._forward_joint_layer(
+                        video_block=vb, action_block=ab, video_tokens=v, action_tokens=a,
+                        video_freqs=video_freqs, action_freqs=action_freqs,
+                        video_t_mod=video_t_mod, action_t_mod=action_t_mod,
+                        video_context=video_context, video_context_mask=video_context_mask,
+                        action_context=action_context, action_context_mask=action_context_mask,
+                        attention_mask=attention_mask,
+                    )
+                x_video, x_action = checkpoint(checkpoint_layer, x_video, x_action, use_reentrant=False)
+                continue
             x_video, x_action = layer(
                 video_block=self.mixtures["video"].blocks[layer_idx],
                 action_block=self.mixtures["action"].blocks[layer_idx],

@@ -21,6 +21,10 @@ class MaintenanceTests(unittest.TestCase):
             shutil.copyfile(ROOT/name, self.root/name)
         for name in ['docs', 'results', 'scripts', 'configs']:
             shutil.copytree(ROOT/name, self.root/name)
+        # The shared plan is tracked; private .agents contents remain excluded.
+        plan = self.root/'.agents/plans/PLAN.md'
+        plan.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT/'.agents/plans/PLAN.md', plan)
 
     def test_archived_evidence_and_links_are_consistent(self):
         self.assertEqual(maintenance.check(self.root), [])
