@@ -13,6 +13,10 @@ Dates use Asia/Shanghai. Stages are research dependencies, not automatically aut
 | M4: broader validation | NOT_RUN | After protocol freeze, consider 50 trials/task and held-out tasks; report uncertainty and negative results |
 | M5: Astra integration | NOT_RUN | Validated policy contract and closed-loop checks; isolated retry-budget accounting |
 
+## 2026-12-08 — LDS / A800 50-update feasibility passed
+
+Fifty complete updates and same-node save/reload/continue passed; efficacy remains INCONCLUSIVE. See [evidence and limits](lds_a800.md), with the [single plan](../.agents/plans/PLAN.md) as the active handoff. This gate ends the run; L4 is not automatically started.
+
 ## 2026-12-07 — LDS / A800 initialization
 
 Current mainline: V2 LDS L1–L3; TF-CAG and its combinations are excluded. [The shared active plan](../.agents/plans/PLAN.md) is the only task/handoff record and is now tracked for GitHub/HPC synchronization. N1 data and wiring readiness → N2 one complete optimizer update → N3 50–100 updates → L4/L5 controlled efficacy tests. These are future milestones, not training authority for this initialization turn. Hardware is verified as one A800 80GB. The 2026-12-01 table above is dated history, not current task selection; historical metadata recovery is not a prerequisite for recording new experiments.

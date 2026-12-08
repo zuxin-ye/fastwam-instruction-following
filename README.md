@@ -8,6 +8,8 @@ Maintenance uses explicit task handoffs and local commits within the authorized 
 
 Current route: **LDS adaptation → 50–100 full optimizer updates on one A800 → controlled efficacy evaluation**. TF-CAG is excluded. Read [the single active plan](.agents/plans/PLAN.md) for current state and gates. Source and lightweight records synchronize through GitHub; datasets, weights and private machine settings remain outside Git. Initialization does not launch training.
 
+The 2026-12-08 engineering gate passed: 50 complete LDS-adaptation updates on A800, including same-node save/reload/continue. See [results and limits](docs/lds_a800.md). Instruction-following or benchmark gains have not been established.
+
 ## Goals and current evidence
 
 - Improve instruction following without constructing counterfactual training demonstrations. Counterfactual **evaluation** remains part of the protocol.

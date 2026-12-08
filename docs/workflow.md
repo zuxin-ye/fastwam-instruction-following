@@ -4,6 +4,8 @@
 
 2026-12-07 synchronization update: `.agents/plans/PLAN.md` is now the single Git-tracked lightweight task/handoff record; local and HPC copies must be synchronized rather than independently edited. Other `.agents` run logs, source attachments and access configuration stay ignored. This supersedes older references to an ignored/local-only active plan. The main agent owns plan/integration; sub-agents receive explicit scope, file ownership and evidence requirements. Current user instructions authorize GitHub synchronization; no training or background monitoring is authorized by this change.
 
+Communication preference (2026-12-08): explain key choices, results and limits, then continue within existing authorization without asking for each routine step. Discuss changes that exceed the authorized research or run scope.
+
 ## Responsibilities and one source of truth
 
 | Record | Responsibility | Update trigger |

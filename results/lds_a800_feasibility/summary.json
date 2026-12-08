@@ -1,0 +1,112 @@
+{
+  "status": "PASS",
+  "run_id": "lds-a800-50",
+  "date": "2026-12-08",
+  "branch": "experiment/lds-a800",
+  "training_code_commit": "7ece5eb9ae6799a64d49a62b0a9c95389f03ab2a",
+  "optimizer_updates": 50,
+  "independent_training_runs": 1,
+  "attempts": 2,
+  "data_identity": {
+    "manifest_sha256": "99fcb77841af1fe40763330bcb4165d87a1b4f8f57cfb242588ebe64345abd00",
+    "base_checkpoint_sha256": "1000437cfcf55c000094f79a2600634c502bcb5b492476b94bf8509883a49579"
+  },
+  "native_trajectory_samples": 1,
+  "localization_queries": 2,
+  "data_exposures": {
+    "native_windows": 50,
+    "localization_queries": 50
+  },
+  "config": {
+    "rank": 4,
+    "layers": [
+      4,
+      14,
+      24
+    ],
+    "lambda_localization": 0.25,
+    "learning_rate": 0.0001,
+    "weight_decay": 0.0,
+    "gradient_accumulation": 1,
+    "max_grad_norm": 1.0,
+    "seed": 42,
+    "dtype": "bf16_base_fp32_adapters",
+    "scheduler": "constant"
+  },
+  "input_geometry": {
+    "rgb": [
+      9,
+      224,
+      448
+    ],
+    "latent": [
+      48,
+      3,
+      14,
+      28
+    ],
+    "token_grid": [
+      7,
+      14
+    ],
+    "action": [
+      32,
+      7
+    ]
+  },
+  "gpu": "NVIDIA A800-SXM4-80GB",
+  "cuda": "12.8",
+  "torch": "2.7.1+cu128",
+  "peak_allocated_bytes": 13492629504,
+  "peak_reserved_bytes": 13847494656,
+  "steady_update_seconds_mean": 1.0355725911782776,
+  "steady_update_seconds_median": 1.0032651089131832,
+  "steady_update_samples": 47,
+  "warmup_excluded_updates": [
+    1,
+    2,
+    3
+  ],
+  "update_seconds_total": 53.74788305722177,
+  "attempt_wall_seconds_total": 164.86787284351885,
+  "all_losses_and_gradients_finite": true,
+  "original_action_to_video_lora": "PASS",
+  "trainable_parameter_changes": "PASS",
+  "frozen_parameter_grad_and_version_audit": "PASS",
+  "same_node_save_reload_continue": "PASS",
+  "same_input_reload_loss": "PASS",
+  "final_checkpoint": {
+    "path": "runs/lds-a800-50/attempt_002/step_0050.pt",
+    "sha256": "bd19ded301dc5a74474e612ea8d910001f51ef411e4212a63192cb15f4a30116",
+    "next_step": 50,
+    "optimizer_steps": [
+      50
+    ],
+    "optimizer_state_entries": 486,
+    "scheduler_epoch": 50
+  },
+  "loss_medians": {
+    "video": {
+      "first10": 0.03849816881120205,
+      "last10": 0.038802821189165115
+    },
+    "action": {
+      "first10": 0.0076408470049500465,
+      "last10": 0.0011713133426383138
+    },
+    "localization": {
+      "first10": 0.7128023505210876,
+      "last10": 0.45250508189201355
+    }
+  },
+  "cross_node_resume": "NOT_RUN",
+  "benchmark_evaluation": "NOT_RUN",
+  "research": "INCONCLUSIVE",
+  "limitations": [
+    "One native development window and two same-scene localization queries reused; no behavioral/generalization conclusion.",
+    "Coarse token-level heads differ from official fine sub-cell heads; rank4, layers4/14/24 and fixed lambda0.25 are feasibility settings.",
+    "Pre-existing gpu-load-monitor was preserved; timing is under its concurrent workload.",
+    "Full source MP4 files were not downloaded; selected real frames were timestamp/decoder verified against pinned prefixes.",
+    "Frozen-parameter checks cover requires_grad, grad and tensor version; not per-step hashes of the full base model."
+  ]
+}
