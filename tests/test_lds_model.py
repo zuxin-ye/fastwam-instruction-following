@@ -42,6 +42,14 @@ class LDSModelTests(unittest.TestCase):
                     grounding_target=target, grounding_valid=valid,
                     grounding_weight=valid.float())
 
+    def test_preencoded_vae38_geometry(self):
+        from fastwam.models.wan22.fastwam import FastWAM
+        # Checks real cached feature geometry without constructing a model or VAE.
+        latents = torch.empty(1, 48, 3, 14, 28)
+        self.assertEqual(FastWAM._preencoded_video_shape(latents), (1, 9, 224, 448))
+        self.assertEqual((latents.shape[-2] // 2, latents.shape[-1] // 2), (7, 14))
+        self.assertEqual(FastWAM._preencoded_video_shape(latents, 9), (1, 9, 224, 448))
+
     def test_checkpoint_preserves_action_gradient_to_video_lora(self):
         eager = self.make_model(False)
         checkpointed = copy.deepcopy(eager)

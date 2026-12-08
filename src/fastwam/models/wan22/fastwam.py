@@ -359,6 +359,14 @@ class FastWAM(torch.nn.Module):
             frames.append(Image.fromarray(frame))
         return frames
 
+    @staticmethod
+    def _preencoded_video_shape(latents, video_num_frames=None):
+        # VAE38 folds 2x2 pixels before its three 2x spatial downsampling stages:
+        # RGB 224x448 -> latent 14x28 (stride 16), then DiT patch2 -> grid 7x14.
+        # Temporal stride remains 4, preserving the initial frame.
+        frames = int(video_num_frames) if video_num_frames is not None else (latents.shape[2] - 1) * 4 + 1
+        return latents.shape[0], frames, latents.shape[-2] * 16, latents.shape[-1] * 16
+
     def build_inputs(self, sample, tiled: bool = False):
         video = sample.get("video")
         precomputed = sample.get("input_latents")
@@ -370,8 +378,8 @@ class FastWAM(torch.nn.Module):
                 raise ValueError("input_latents must be [B,C,T,H,W]")
             batch_size = precomputed.shape[0]
             # The actual sampled video length, not the raw action-horizon metadata.
-            num_frames = int(sample.get("video_num_frames", (precomputed.shape[2]-1)*4+1))
-            height, width = precomputed.shape[-2]*8, precomputed.shape[-1]*8
+            batch_size, num_frames, height, width = self._preencoded_video_shape(
+                precomputed, sample.get("video_num_frames"))
         elif video.ndim != 5:
             raise ValueError(f"`sample['video']` must be 5D [B, 3, T, H, W], got shape {tuple(video.shape)}")
         if video is not None and video.shape[1] != 3:

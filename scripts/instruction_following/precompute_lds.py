@@ -34,6 +34,26 @@ def normalize(values, stats):
     return (torch.as_tensor(values, dtype=torch.float32) * scale + offset).clamp(-5, 5)
 
 
+def grounding_labels(target_mask, other_mask, grid_shape):
+    target = torch.tensor(target_mask, dtype=torch.float32)[None, None]
+    other = torch.tensor(other_mask, dtype=torch.float32)[None, None]
+    if target.max() > 1 or other.max() > 1 or target.min() < 0 or other.min() < 0:
+        raise ValueError("Segmentation masks must be binary 0/1")
+    target_grid = F.adaptive_avg_pool2d(target, grid_shape)
+    other_grid = F.adaptive_avg_pool2d(other, grid_shape)
+    camera = torch.zeros_like(target_grid)
+    camera[:, :, :, :grid_shape[1] // 2] = 1
+    background = (camera - target_grid - other_grid).clamp_min(0)
+    if target_grid.sum() <= 0 or other_grid.sum() <= 0:
+        raise ValueError("Both target and competing objects must be visible")
+    wt = 0.50 * target_grid / target_grid.sum()
+    wo = 0.45 * other_grid / other_grid.sum()
+    wb = 0.05 * background / background.sum().clamp_min(1e-8)
+    weight = wt + wo + wb
+    return {"grounding_target": (wt / weight.clamp_min(1e-8))[:, 0],
+            "grounding_weight": weight[:, 0], "grounding_valid": weight[:, 0] > 0}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
@@ -113,26 +133,8 @@ def main():
                     raise ValueError(f"Unexpected action horizon: {actions.shape}")
                 sample["action"] = normalize(actions, stats["action"]["default"]).unsqueeze(0)
             else:
-                target = torch.tensor(data["target_mask"], dtype=torch.float32)[None, None]
-                other = torch.tensor(data["other_mask"], dtype=torch.float32)[None, None]
-                if target.max() > 1 or other.max() > 1:
-                    raise ValueError("Segmentation masks must be binary 0/1")
-                target_grid = F.adaptive_avg_pool2d(target, (14, 28))
-                other_grid = F.adaptive_avg_pool2d(other, (14, 28))
-                camera = torch.zeros_like(target_grid)
-                camera[:, :, :, :14] = 1
-                background = (camera - target_grid - other_grid).clamp_min(0)
-                if target_grid.sum() <= 0 or other_grid.sum() <= 0:
-                    raise ValueError("Both target and competing objects must be visible")
-                wt = 0.50 * target_grid / target_grid.sum()
-                wo = 0.45 * other_grid / other_grid.sum()
-                wb = 0.05 * background / background.sum().clamp_min(1e-8)
-                weight = wt + wo + wb
-                sample["grounding_target"] = (wt / weight.clamp_min(1e-8))[:, 0]
-                sample["grounding_weight"] = weight[:, 0]
-                sample["grounding_valid"] = (weight[:, 0] > 0)
-                if not (sample["grounding_valid"] & (sample["grounding_target"] > 0)).any():
-                    raise ValueError("Target absent from main-camera token grid")
+                sample.update(grounding_labels(data["target_mask"], data["other_mask"],
+                                               (latent.shape[-2] // 2, latent.shape[-1] // 2)))
             name = f"{kind}_{index:03d}.pt"
             torch.save(sample, args.output / name)
             result[kind].append({"path": name, "sha256": sha256(args.output / name), "source": item,
