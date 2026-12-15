@@ -19,3 +19,7 @@ The prior raw-record audit checked JSON/MP4 presence and logs, not all video sem
 ## 2026-12-01 — Interpretation and next decision
 
 The user's supervisor requested improving instruction following without constructing counterfactual training data, with VPP2 / GR00T2 and further papers as reading candidates. The user's longer-term goal is Astra integration and a clear internship project narrative. No method is selected or claimed effective yet. First resolve the measurement/input uncertainties in M1 of [ROADMAP](ROADMAP.md); write the hypothesis and common conditions before method experiments.
+
+## 2026-12-15 · First matched training milestone
+
+The [128-step audit](../results/lds_bc_1215/update_0128.json) covers 128 optimizer updates per arm at `9358947`. Both arms match on initial LoRA weights, native window indices and native loss noise seeds. Checkpoint readbacks passed at 64 and 128, action gradients reached LoRA, and the frozen parameter audit passed. C uses three 16×3072 weight matrices. Steps 1 and 63 had zero video weight in both arms. Replaying the native scheduler with the recorded seeds yielded timestep 1000, with the action branch still active. Excluding two warm-up steps per arm, B and C took 1.63 and 2.16 seconds per update on an A800 shared with another service. This verifies the training path. The effect on instruction following remains open.

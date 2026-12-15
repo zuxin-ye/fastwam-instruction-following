@@ -1,0 +1,190 @@
+{
+  "experiment_id": "lds-BC-1215",
+  "through_update": 128,
+  "trial_budget_per_arm": 1024,
+  "data": {
+    "native": {
+      "repo": "yuanty/LIBERO-fastwam",
+      "revision": "ee018b997c430bb12b5bf3c892d744798c5a2f91",
+      "seed": 42,
+      "episodes": {
+        "10": 388,
+        "goal": 433,
+        "object": 457,
+        "spatial": 434
+      }
+    },
+    "schedule": {
+      "10": 255,
+      "goal": 255,
+      "spatial": 257,
+      "object": 257
+    },
+    "queries": 180,
+    "kernel_queries": {
+      "Pick": 174,
+      "Place": 6
+    },
+    "suite_queries": {
+      "libero_cf_object": 36,
+      "libero_cf_spatial": 54,
+      "libero_cf_long": 42,
+      "libero_cf_ood": 48
+    },
+    "pair_views": 90,
+    "unique_rgb": 81,
+    "unique_rgb_prompt": 171,
+    "train_scene_groups": 17,
+    "held_out_scene_groups": 9,
+    "train_initial_states": [
+      10,
+      11,
+      12
+    ],
+    "evaluation_indices": [
+      0,
+      1
+    ],
+    "final_evaluation_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "panel_sha256": "034c7900b6104a52177b61b1fb07974c7592cfb98c6dff9ae1b18a58a18730ef",
+    "encoded_sha256": "8e2a2c09c89e692aa3e43163841c4efb1e4b17720deabcb9dc71cf695d098b0b"
+  },
+  "arm": {
+    "B": {
+      "code": "9358947c6ae39474f4607f0f30705c4ea9530931",
+      "config": {
+        "rank": 4,
+        "layers": [
+          9,
+          19,
+          29
+        ],
+        "lambda_localization": 0,
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "gradient_accumulation": 1,
+        "max_grad_norm": 1,
+        "seed": 42,
+        "dtype": "bf16_base_fp32_adapters",
+        "scheduler": "constant",
+        "head_subcells": 4,
+        "random_stream": "per_update_v1",
+        "sample_order": "manifest_cyclic_v1"
+      },
+      "identity": {
+        "manifest_sha256": "8e2a2c09c89e692aa3e43163841c4efb1e4b17720deabcb9dc71cf695d098b0b",
+        "base_checkpoint_sha256": "1000437cfcf55c000094f79a2600634c502bcb5b492476b94bf8509883a49579"
+      },
+      "initial_lora_sha256": "359ab43121f5fb9a8de770f314255edb671656250de01b0f1ccce5f7fdb683a3",
+      "head_shapes": {},
+      "updates_verified": 128,
+      "checkpoints": [
+        {
+          "step": 64,
+          "sha256": "e81c6502a0d78b272c613211d52257694eb3931db2b17eff1c430fda284143c7",
+          "readback": "PASS"
+        },
+        {
+          "step": 128,
+          "sha256": "ace02ebe6940698200249a2b0b58a74b9b653e5f41b7c6cf79c83fbc720b265a",
+          "readback": "PASS"
+        }
+      ],
+      "video_zero_weight_steps": [
+        1,
+        63
+      ],
+      "action_grad_norm_at_start": 0.0036822084803134203,
+      "mean_seconds_after_two_warmups": 1.628923360953137,
+      "peak_allocated_bytes": 13492591104
+    },
+    "C": {
+      "code": "9358947c6ae39474f4607f0f30705c4ea9530931",
+      "config": {
+        "rank": 4,
+        "layers": [
+          9,
+          19,
+          29
+        ],
+        "lambda_localization": 0.25,
+        "learning_rate": 0.0001,
+        "weight_decay": 0,
+        "gradient_accumulation": 1,
+        "max_grad_norm": 1,
+        "seed": 42,
+        "dtype": "bf16_base_fp32_adapters",
+        "scheduler": "constant",
+        "head_subcells": 4,
+        "random_stream": "per_update_v1",
+        "sample_order": "manifest_cyclic_v1"
+      },
+      "identity": {
+        "manifest_sha256": "8e2a2c09c89e692aa3e43163841c4efb1e4b17720deabcb9dc71cf695d098b0b",
+        "base_checkpoint_sha256": "1000437cfcf55c000094f79a2600634c502bcb5b492476b94bf8509883a49579"
+      },
+      "initial_lora_sha256": "359ab43121f5fb9a8de770f314255edb671656250de01b0f1ccce5f7fdb683a3",
+      "head_shapes": {
+        "grounding_heads.9.weight": [
+          16,
+          3072
+        ],
+        "grounding_heads.19.weight": [
+          16,
+          3072
+        ],
+        "grounding_heads.29.weight": [
+          16,
+          3072
+        ]
+      },
+      "updates_verified": 128,
+      "checkpoints": [
+        {
+          "step": 64,
+          "sha256": "97486aa4c8300c4c8eb511582cdaf74687a117ed5335e8ad03b9e74fd14575aa",
+          "readback": "PASS"
+        },
+        {
+          "step": 128,
+          "sha256": "f0feccfe08bdf2c53ab2f6ee4751afb2194a802c952544e8f08e90f4f6bd4852",
+          "readback": "PASS"
+        }
+      ],
+      "video_zero_weight_steps": [
+        1,
+        63
+      ],
+      "action_grad_norm_at_start": 0.003681907895952463,
+      "mean_seconds_after_two_warmups": 2.162042590597319,
+      "peak_allocated_bytes": 13493182464
+    }
+  },
+  "baseline_A": {
+    "historical": true,
+    "state_hashes": "UNKNOWN",
+    "FS": {
+      "initial_0_1": [
+        9,
+        100
+      ],
+      "initial_0_9": [
+        40,
+        500
+      ]
+    }
+  },
+  "scope": "First 128 training steps only. No policy success estimate or training completion claim.",
+  "matched_initialization_samples_and_native_noise_seeds": true
+}
