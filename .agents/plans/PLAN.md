@@ -9,6 +9,8 @@ Phase one authorized 2026-12-15. Reuse E002. Run matched B/C arms from release w
 - 以原始轨迹窗口与定位清单实际校验数为准。核对样本、分组、标签与输入哈希后编码。每组检查步 64 保存，128、512、1024 节点按 100、100、500 回合对比。逐次核对真实更新、读回、视频与回合键。/ Verify release, manifests, split, labels and identities before encoding. Save at 64, compare 100/100/500 episodes at 128/512/1024. Audit update and checkpoint evidence, videos and paired keys.
 - 设备相关配置、入口及原始记录留在 Git 外。禁止重复启动，恢复前核对实际进程、已完成回合、训练身份与完整状态。/ Machine-specific launch records remain outside Git. Check active jobs, completed episodes and full resume state before any restart.
 
+- 2026-12-15 · 训练及评测入口固定在 `19ac166`，HPC 集成测试 43/43 通过。定位标签派生脚本在独立目录运行，输入和输出哈希保存在实验记录中。最终 180 查询、17 训练场景组、9 留出组。输入根 `data/lds_fine_train_1215/`，产物根 `runs/lds-BC-1215/`。/ Training and evaluation code pinned at `19ac166`, 43/43 HPC integration tests passed. The separately staged label finalizer produced 180 queries (17 training, 9 held-out scene groups). Input and output identities are archived with the run.
+
 ## 2026-12-08 历史工程验证 / Historical feasibility
 
 - **结论 / Outcome：PASS，50/50**（2026-12-08，America/Toronto）。更新日志唯一连续1–50，均含原视频、原动作与独立定位损失；不是50个微批次、episode或独立训练seed。原动作损失到视频LoRA梯度非零且有限，LoRA/定位头每步改变，冻结参数grad/version检查通过，无OOM/NaN/Inf。/ Exactly 50 complete optimizer updates passed; engineering feasibility, not 50 independent experiments or evidence of behavioral improvement.
