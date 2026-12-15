@@ -39,10 +39,25 @@ def add_video_attention_lora(video_expert: nn.Module, rank: int) -> None:
                 setattr(attention, name, LoRALinear(base, rank))
 
 
-def grounding_loss(features, heads, layers, target, valid, grid_shape, weight=None):
+def spatial_head_logits(feature, head, grid_shape, subcells=4):
+    """Unpack row-major (dy, dx) subcells within each spatial token."""
+    h, w = grid_shape
+    if feature.ndim != 3 or feature.shape[1] != h * w:
+        raise ValueError("Grounding features must match the spatial token grid")
+    if subcells not in (1, 4) or head.out_features != subcells * subcells:
+        raise ValueError("Grounding head/subcell geometry differs")
+    logits = head(feature.to(head.weight.dtype))
+    # [batch, token_y, token_x, dy, dx] -> [batch, token_y, dy, token_x, dx]
+    return logits.reshape(feature.shape[0], h, w, subcells, subcells).permute(
+        0, 1, 3, 2, 4).reshape(feature.shape[0], h * subcells, w * subcells)
+
+
+def grounding_loss(features, heads, layers, target, valid, grid_shape, weight=None, subcells=4):
     """Binary spatial localization on explicitly labeled, valid camera cells."""
     h, w = grid_shape
-    expected = (features[0].shape[0], h, w)
+    expected = (features[0].shape[0], h * subcells, w * subcells)
+    if len(features) != len(layers):
+        raise ValueError("Missing grounding block outputs")
     if tuple(target.shape) != expected or tuple(valid.shape) != expected:
         raise ValueError(f"Grounding target/valid must both be {expected}; got {target.shape}/{valid.shape}")
     target = target.to(device=features[0].device, dtype=torch.float32)
@@ -66,7 +81,7 @@ def grounding_loss(features, heads, layers, target, valid, grid_shape, weight=No
         raise ValueError("Every grounding sample needs positive weight")
     losses = []
     for layer, feature in zip(layers, features):
-        logits = heads[str(layer)](feature.to(heads[str(layer)].weight.dtype)).squeeze(-1).reshape(expected)
+        logits = spatial_head_logits(feature, heads[str(layer)], grid_shape, subcells)
         pixel_loss = F.binary_cross_entropy_with_logits(logits.float(), target, reduction="none")
         losses.append((pixel_loss * weight).flatten(1).sum(1) / weight.flatten(1).sum(1))
     return torch.stack(losses).mean()

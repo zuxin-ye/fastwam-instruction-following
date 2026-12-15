@@ -8,6 +8,7 @@ Only trusted locally prepared PT/base/checkpoint files should be supplied.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -33,11 +34,14 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def load_manifest(path):
+def load_manifest(path, require_localization=True):
     path = Path(path).resolve()
     manifest = json.loads(path.read_text())
     for role in ("trajectory_samples", "localization_samples"):
         entries = manifest.get(role)
+        if role == "localization_samples" and not require_localization and not entries:
+            manifest[role] = []
+            continue
         if not isinstance(entries, list) or not entries:
             raise ValueError(f"{role} must contain at least one real sample")
         for entry in entries:
@@ -48,6 +52,13 @@ def load_manifest(path):
                 raise ValueError(f"Missing or changed sample: {source}")
             entry["resolved_path"] = str(source)
     return manifest, sha256_file(path)
+
+
+def random_stream_seed(seed, role, index):
+    """Same native sample index has the same noise regardless of localization calls."""
+    if role not in ("native", "localization") or index < 0:
+        raise ValueError("Unknown random stream or invalid sample index")
+    return int.from_bytes(hashlib.sha256(f"lds-stream-v1:{seed}:{role}:{index}".encode()).digest()[:8], "big") % (2 ** 63)
 
 
 def allocate_attempt(output):
@@ -75,12 +86,21 @@ def atomic_json(path, payload):
 
 
 def validate_resume(payload, identity, config):
-    if payload.get("schema_version") != 1:
+    if payload.get("schema_version") not in (1, 2):
         raise ValueError("Unsupported checkpoint schema")
     if payload.get("identity") != identity:
         raise ValueError("Resume data/base-checkpoint identity differs")
-    if payload.get("training_config") != config:
-        raise ValueError("Resume training configuration differs")
+    saved_config = payload.get("training_config")
+    if saved_config != config:
+        # Historical coarse 50-update states require an explicit legacy mode.
+        # Never silently reinterpret them as fine-head or isolated-stream runs.
+        legacy_compatible = (payload.get("schema_version") == 1 and
+                             config.get("head_subcells") == 1 and
+                             config.get("random_stream") == "legacy" and
+                             saved_config == {k: v for k, v in config.items()
+                                              if k not in {"head_subcells", "random_stream", "sample_order"}})
+        if not legacy_compatible:
+            raise ValueError("Resume training configuration differs")
     if not isinstance(payload.get("next_step"), int) or payload["next_step"] < 0:
         raise ValueError("Invalid next_step")
     for key in ("trainable_state", "optimizer", "scheduler", "rng", "probe"):
@@ -97,13 +117,16 @@ def parser():
     p.add_argument("--stop-after", type=int, help="Maximum additional updates in this attempt")
     p.add_argument("--resume", type=Path)
     p.add_argument("--rank", type=int, default=4)
-    p.add_argument("--layers", default="4,14,24")
+    p.add_argument("--layers", default="9,19,29")
     p.add_argument("--lambda-localization", type=float, default=0.25)
     p.add_argument("--learning-rate", type=float, default=1e-4)
     p.add_argument("--weight-decay", type=float, default=0.0)
     p.add_argument("--gradient-accumulation", type=int, default=1)
     p.add_argument("--max-grad-norm", type=float, default=1.0)
-    p.add_argument("--save-every", type=int, default=10)
+    p.add_argument("--save-every", type=int, default=64)
+    p.add_argument("--milestones", default="128,512,1024")
+    p.add_argument("--head-subcells", type=int, choices=(1,4), default=4)
+    p.add_argument("--random-stream", choices=("per_update_v1", "legacy"), default="per_update_v1")
     p.add_argument("--warmup-steps", type=int, default=2)
     p.add_argument("--max-wall-time", type=float, default=7200)
     p.add_argument("--seed", type=int, default=42)
@@ -117,7 +140,15 @@ def run(args):
         raise ValueError("stop-after must be positive")
     if args.max_wall_time <= 0 or args.warmup_steps < 0:
         raise ValueError("Invalid wall-time or warmup bound")
-    manifest, manifest_hash = load_manifest(args.manifest)
+    if not math.isfinite(args.lambda_localization) or args.lambda_localization < 0:
+        raise ValueError("Localization coefficient must be finite and nonnegative")
+    localization_enabled = args.lambda_localization > 0
+    manifest, manifest_hash = load_manifest(args.manifest, require_localization=localization_enabled)
+    if localization_enabled and manifest.get("metadata", {}).get("head_subcells", 1) != args.head_subcells:
+        raise ValueError("Manifest grounding label geometry does not match the head")
+    milestones = {int(x) for x in args.milestones.split(",") if x.strip()}
+    if any(x <= 0 for x in milestones):
+        raise ValueError("Milestones must be positive optimizer steps")
     base_hash = sha256_file(args.base_checkpoint)
     if manifest.get("base_checkpoint_sha256") not in (None, base_hash):
         raise ValueError("Manifest base checkpoint hash differs")
@@ -126,7 +157,9 @@ def run(args):
     config = {"rank": args.rank, "layers": layers, "lambda_localization": args.lambda_localization,
               "learning_rate": args.learning_rate, "weight_decay": args.weight_decay,
               "gradient_accumulation": args.gradient_accumulation, "max_grad_norm": args.max_grad_norm,
-              "seed": args.seed, "dtype": "bf16_base_fp32_adapters", "scheduler": "constant"}
+              "seed": args.seed, "dtype": "bf16_base_fp32_adapters", "scheduler": "constant",
+              "head_subcells": args.head_subcells, "random_stream": args.random_stream,
+              "sample_order": "manifest_cyclic_v1"}
     attempt = allocate_attempt(args.output)
     start = time.monotonic()
     log = (attempt / "updates.jsonl").open("x", buffering=1)
@@ -191,7 +224,7 @@ def run(args):
         del base
         emit("base_loaded", missing_keys=len(result.missing_keys), unexpected_keys=len(result.unexpected_keys))
         model.enable_lds(rank=args.rank, layers=layers, lambda_localization=args.lambda_localization,
-                         checkpointing=True, camera="left")
+                         checkpointing=True, camera="left", head_subcells=args.head_subcells)
         model.configure_lds_trainable()
         trainable = {name: p for name, p in model.named_parameters() if p.requires_grad}
         if not trainable or any("lora" not in n.lower() and "head" not in n.lower() for n in trainable):
@@ -208,6 +241,13 @@ def run(args):
         lora = {n: p for n, p in trainable.items() if "lora" in n.lower()}
         if not lora:
             raise RuntimeError("No video LoRA trainables found")
+        initial_hash = hashlib.sha256()
+        for name, parameter in sorted(lora.items()):
+            initial_hash.update(name.encode())
+            initial_hash.update(parameter.detach().cpu().contiguous().numpy().tobytes())
+        emit("initial_lora", sha256=initial_hash.hexdigest(), trainable_tensors=len(lora),
+             grounding_head_count=len(model.grounding_heads), random_stream=args.random_stream,
+             native_sample_count=len(manifest["trajectory_samples"]))
         optimizer = torch.optim.AdamW(list(trainable.values()), lr=args.learning_rate,
                                       weight_decay=args.weight_decay, betas=(0.9, 0.95))
         scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda _: 1.0)
@@ -235,9 +275,16 @@ def run(args):
             return {k: v.to("cuda", dtype=(torch.float32 if k in {"grounding_target", "grounding_weight"}
                                           else torch.bfloat16) if v.is_floating_point() else v.dtype)
                     if isinstance(v, torch.Tensor) else v for k, v in sample.items()}
-        def losses_for(sample, localization=False):
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                value = model.localization_only(sample) if localization else model.training_loss(sample)
+        def losses_for(sample, localization=False, index=0):
+            # Fork both CPU/CUDA states so extra C localization work never
+            # advances the matched B/C native diffusion stream.
+            with (torch.random.fork_rng(devices=[torch.cuda.current_device()]) if args.random_stream == "per_update_v1" else nullcontext()):
+                if args.random_stream == "per_update_v1":
+                    seed = random_stream_seed(args.seed, "localization" if localization else "native", index)
+                    torch.manual_seed(seed)
+                    torch.cuda.manual_seed_all(seed)
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    value = model.localization_only(sample) if localization else model.training_loss(sample)
             loss, detail = value if isinstance(value, tuple) else (value, {})
             if not bool(torch.isfinite(loss).all()):
                 raise FloatingPointError("Non-finite loss")
@@ -251,9 +298,10 @@ def run(args):
                     original, detail = losses_for(sample_for("trajectory_samples", 0))
                     values = {"trajectory": float(original.item()), **{k: float(v) for k, v in detail.items()}}
                     clear()
-                    local, _ = losses_for(sample_for("localization_samples", 0), True)
-                    values["localization"] = float(local.item())
-                    clear()
+                    if localization_enabled:
+                        local, _ = losses_for(sample_for("localization_samples", 0), True)
+                        values["localization"] = float(local.item())
+                        clear()
                 return {"rng": saved, "values": values}
             finally:
                 restore_rng(saved)
@@ -262,7 +310,7 @@ def run(args):
             if changed:
                 raise RuntimeError(f"Frozen parameters changed or accumulated gradients: {changed[:8]}")
         def checkpoint():
-            state = {"schema_version": 1, "next_step": global_step, "identity": identity,
+            state = {"schema_version": 2, "next_step": global_step, "identity": identity,
                      "training_config": config,
                      "trainable_state": {n: p.detach().cpu().clone() for n, p in trainable.items()},
                      "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
@@ -328,7 +376,7 @@ def run(args):
             values = {"video": 0.0, "action": 0.0, "localization": 0.0, "localization_weighted": 0.0}
             for micro in range(args.gradient_accumulation):
                 index = global_step * args.gradient_accumulation + micro
-                loss, detail = losses_for(sample_for("trajectory_samples", index))
+                loss, detail = losses_for(sample_for("trajectory_samples", index), index=index)
                 if global_step == 0 and micro == 0:
                     action_loss = model.last_loss_tensors["action"]
                     gradients = torch.autograd.grad(action_loss, tuple(lora.values()), retain_graph=True, allow_unused=True)
@@ -347,12 +395,13 @@ def run(args):
                 del loss, detail
                 clear()
                 del tensors
-                local_loss, _ = losses_for(sample_for("localization_samples", index), True)
-                values["localization_weighted"] += float(local_loss.detach().item()) / args.gradient_accumulation
-                values["localization"] += float(model.last_loss_tensors["localization"].detach().item()) / args.gradient_accumulation
-                (local_loss / args.gradient_accumulation).backward()
-                del local_loss
-                clear()
+                if localization_enabled:
+                    local_loss, _ = losses_for(sample_for("localization_samples", index), True, index=index)
+                    values["localization_weighted"] += float(local_loss.detach().item()) / args.gradient_accumulation
+                    values["localization"] += float(model.last_loss_tensors["localization"].detach().item()) / args.gradient_accumulation
+                    (local_loss / args.gradient_accumulation).backward()
+                    del local_loss
+                    clear()
             grads = [p.grad for p in trainable.values() if p.grad is not None]
             if not grads or any(not bool(torch.isfinite(g).all()) for g in grads):
                 raise FloatingPointError("Missing or non-finite trainable gradients")
@@ -370,7 +419,7 @@ def run(args):
                     group = "lora" if "lora" in name.lower() else "heads"
                     delta[group] = max(delta[group], float((parameter - before[name]).abs().max().item()))
             del before
-            if delta["lora"] <= 0 or delta["heads"] <= 0:
+            if delta["lora"] <= 0 or (localization_enabled and delta["heads"] <= 0):
                 raise RuntimeError(f"Required parameter group did not change: {delta}")
             global_step += 1
             attempt_updates += 1
@@ -382,8 +431,12 @@ def run(args):
             emit("update", optimizer_step=global_step, losses=values, grad_norm=grad_norm,
                  parameter_max_abs_change=delta, frozen_parameters="PASS", update_seconds=duration,
                  warmup=attempt_updates <= args.warmup_steps, accumulation=args.gradient_accumulation,
+                 native_sample_indices=[((global_step - 1) * args.gradient_accumulation + m) % len(manifest["trajectory_samples"])
+                                        for m in range(args.gradient_accumulation)],
+                 native_stream_seeds=[random_stream_seed(args.seed, "native", (global_step - 1) * args.gradient_accumulation + m)
+                                      for m in range(args.gradient_accumulation)] if args.random_stream == "per_update_v1" else None,
                  peak_allocated_bytes=torch.cuda.max_memory_allocated(), peak_reserved_bytes=torch.cuda.max_memory_reserved())
-            if global_step % args.save_every == 0 or global_step == finish:
+            if global_step % args.save_every == 0 or global_step in milestones or global_step == finish:
                 latest = checkpoint()
         summary = {"status": "PASS" if global_step == args.steps else "INCOMPLETE", "optimizer_steps": global_step,
                    "requested_total": args.steps, "checkpoint": latest, "same_node_resume": bool(args.resume),

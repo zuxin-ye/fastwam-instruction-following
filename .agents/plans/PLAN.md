@@ -1,6 +1,15 @@
-# LDS / A800：50次完整训练更新 / 50 full training updates
+# FastWAM LDS · LIBERO-CF
 
 ## §0 进度与交接 / Current state and handoff
+
+2026-12-15 用户批准阶段一，执行中。A 复用 E002，B/C 从同一发布模型分别训练 1024 次。单卡 A800 顺序训练，双 A40 分卡评测。协议与结果边界见 [中文](../../docs/lds_a800_zh.md) / [English](../../docs/lds_a800.md)。不动 TF-CAG、真机与历史部署。当前阶段不做 2500 回合大测。
+Phase one authorized 2026-12-15. Reuse E002. Run matched B/C arms from release weights on one A800 with two independent A40 evaluation workers. Exclude TF-CAG, real robots and full 2500-episode runs.
+
+- 主 Agent 负责版本、A 组复算、原始窗口、整合与运行。子 Agent 分别负责模型/对比、CF 标签、仿真测评。历史基线 0–1 为 9/100，0–9 为 40/500。/ Lead owns versioning, baseline, native windows, integration and execution. Delegates cover model/comparison, labels and evaluation. Historical FS is 9/100 or 40/500.
+- 以原始轨迹窗口与定位清单实际校验数为准。核对样本、分组、标签与输入哈希后编码。每组检查步 64 保存，128、512、1024 节点按 100、100、500 回合对比。逐次核对真实更新、读回、视频与回合键。/ Verify release, manifests, split, labels and identities before encoding. Save at 64, compare 100/100/500 episodes at 128/512/1024. Audit update and checkpoint evidence, videos and paired keys.
+- 设备相关配置、入口及原始记录留在 Git 外。禁止重复启动，恢复前核对实际进程、已完成回合、训练身份与完整状态。/ Machine-specific launch records remain outside Git. Check active jobs, completed episodes and full resume state before any restart.
+
+## 2026-12-08 历史工程验证 / Historical feasibility
 
 - **结论 / Outcome：PASS，50/50**（2026-12-08，America/Toronto）。更新日志唯一连续1–50，均含原视频、原动作与独立定位损失；不是50个微批次、episode或独立训练seed。原动作损失到视频LoRA梯度非零且有限，LoRA/定位头每步改变，冻结参数grad/version检查通过，无OOM/NaN/Inf。/ Exactly 50 complete optimizer updates passed; engineering feasibility, not 50 independent experiments or evidence of behavioral improvement.
 - **本轮边界 / Scope**：用户已授权主Agent组织子Agent实施至50次；现已完成并结束GPU运行，不扩到100次、不启动正式训练/评测、不合并main。用户选择关键节点先解释选择/结果，再在已授权范围内自主推进；改变路线或扩大运行范围再讨论。/ The authorized 50-update gate is complete. No further GPU task, main merge or efficacy experiment is started. Explain key choices/results and continue within existing authority; discuss material scope changes.
@@ -11,8 +20,6 @@
 - **保存恢复 / Recovery：PASS**：attempt_001更新1次后保存，attempt_002严格核对数据/基础权重身份、重载adapter/optimizer/scheduler/Python+NumPy+CPU+CUDA RNG、相同输入loss一致后接续2–50。最终486份optimizer state均step50、scheduler.last_epoch50、checkpoint.next_step50，参数有限。仅同节点循环验证，跨节点恢复NOT_RUN。/ Full same-node save/reload/continue passed; cross-node recovery is not established.
 - **产物 / Artifacts**：[汇总](../../results/lds_a800_feasibility/summary.json)、[50步记录](../../results/lds_a800_feasibility/updates.csv)、[方法与运行说明](../../docs/lds_a800_zh.md) / [English](../../docs/lds_a800.md)。HPC最终状态`runs/lds-a800-50/attempt_002/step_0050.pt`，SHA256 `bd19ded301dc5a74474e612ea8d910001f51ef411e4212a63192cb15f4a30116`。原始日志/命令/解析配置在`runs/lds-a800-50/attempt_*/`与`.agents/runs/lds-a800-50/`，小日志已回收Mac；模型状态/数据留HPC、不入Git。/ Lightweight evidence is shared; heavy checkpoints/data remain on HPC.
 - **验证与限制 / Validation and limits**：HPC模型4项、数据3项、runner4项及既有维护4项测试已通过（完整14项通过后新增几何回归单独通过）；Mac缺torch/numpy，相应测试SKIP，不冒充PASS。主AgentCPU读回最终state及独立子Agent审计均PASS。未评测CF/普通LIBERO，研究结论INCONCLUSIVE；损失趋势仅属重复小样本诊断。/ CPU and runtime evidence establishes training correctness for this scope, not improved instruction following.
-- **下一步 / Next**：本任务本轮结束。建议先扩大真实轨迹/定位场景与划分清单，并比较粗token头与细粒度读出，再据实测确定L4三组对照的配置/预算。此建议不自动启动。主Agent维护唯一计划，子Agent按明确文件归属执行，无后台自动推进。/ Stop after this gate. Larger data/scene coverage and a controlled protocol are proposed next, without automatic launch.
-
 ## 范围与来源 / Scope and sources
 
 需求见 [SPEC](../../docs/SPEC_zh.md) / [English](../../docs/SPEC.md)，既有维护规则见 [workflow](../../docs/workflow_zh.md) / [English](../../docs/workflow.md)，源代码归属和保存恢复限制见 DESIGN。阅读入口为仓库 AGENTS → README/SPEC → 本文件 §0。已有许可、历史、用户修改、无新增反事实动作示范等约束继续有效。

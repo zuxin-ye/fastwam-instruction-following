@@ -1,4 +1,5 @@
 from typing import Any, Optional, Sequence, Union
+import math
 
 import torch
 import torch.nn as nn
@@ -91,22 +92,31 @@ class FastWAM(torch.nn.Module):
 
         self.to(self.device)
 
-    def enable_lds(self, rank=4, layers=(4, 14, 24), lambda_localization=0.25,
-                   checkpointing=True, camera="left"):
+    def enable_lds(self, rank=4, layers=(9, 19, 29), lambda_localization=0.25,
+                   checkpointing=True, camera="left", head_subcells=4):
         if getattr(self, "lds_enabled", False):
             raise RuntimeError("LDS is already enabled")
         layers = sorted(set(int(x) for x in layers))
         if not layers or min(layers) < 0 or max(layers) >= len(self.video_expert.blocks):
             raise ValueError("Grounding layers must select existing video blocks")
-        if not float(lambda_localization) > 0:
-            raise ValueError("Localization coefficient must be positive")
+        if not math.isfinite(float(lambda_localization)) or float(lambda_localization) < 0:
+            raise ValueError("Localization coefficient must be finite and nonnegative")
+        if head_subcells not in (1, 4):
+            raise ValueError("head_subcells must be 4 (fine) or 1 (legacy coarse)")
+        if camera != "left":
+            raise ValueError("Only explicitly labeled left-camera grounding is supported")
         self.lds_config = dict(rank=int(rank), layers=layers,
                                lambda_localization=float(lambda_localization),
-                               checkpointing=bool(checkpointing), camera=camera)
+                               checkpointing=bool(checkpointing), camera=camera, head_subcells=int(head_subcells))
         add_video_attention_lora(self.video_expert, int(rank))
         dim = self.video_expert.patch_embedding.out_channels
-        self.grounding_heads = nn.ModuleDict({str(layer): nn.Linear(dim, 1, device=self.device)
-                                               for layer in layers})
+        # B (lambda=0) has no heads. Fork RNG so C head initialization cannot
+        # change the matched native-loss noise stream or later sample order.
+        devices = [self.device.index if self.device.index is not None else torch.cuda.current_device()] if self.device.type == "cuda" else []
+        with torch.random.fork_rng(devices=devices):
+            self.grounding_heads = nn.ModuleDict(
+                {str(layer): nn.Linear(dim, head_subcells ** 2, device=self.device) for layer in layers}
+                if float(lambda_localization) > 0 else {})
         self.lds_enabled = True
         self.last_loss_tensors = {}
         self.mot.mot_checkpoint_mixed_attn = bool(checkpointing)
@@ -136,8 +146,8 @@ class FastWAM(torch.nn.Module):
     def localization_only(self, sample):
         """Explicitly labeled current-image query; no action/video FM labels fabricated."""
         self.clear_loss_tensors()
-        if not getattr(self, "lds_enabled", False):
-            raise RuntimeError("Localization requires enable_lds")
+        if not getattr(self, "lds_enabled", False) or not self.grounding_heads:
+            raise RuntimeError("Localization requires LDS with a positive coefficient and grounding heads")
         latents = sample.get("input_latents")
         if latents is None or latents.ndim != 5 or latents.shape[2] != 1:
             raise ValueError("Localization query requires input_latents [B,C,1,H,W]")
@@ -159,10 +169,14 @@ class FastWAM(torch.nn.Module):
         features = self.mot.forward_video_features(tokens, freqs, tmod, ctx, ctxmask, mask,
                                                     self.lds_config["layers"])
         valid = sample["grounding_valid"].to(device=self.device, dtype=torch.bool)
-        if self.lds_config["camera"] == "left" and valid[..., w//2:].any():
+        subcells = self.lds_config["head_subcells"]
+        expected = (latents.shape[0], h * subcells, w * subcells)
+        if tuple(valid.shape) != expected or tuple(sample["grounding_target"].shape) != expected:
+            raise ValueError(f"Grounding fine/coarse geometry differs: expected {expected}")
+        if self.lds_config["camera"] == "left" and valid[..., (w * subcells)//2:].any():
             raise ValueError("Left-camera grounding must not supervise the wrist-camera half")
         loss = grounding_loss(features, self.grounding_heads, self.lds_config["layers"],
-                              sample["grounding_target"], valid, (h, w), sample.get("grounding_weight"))
+                              sample["grounding_target"], valid, (h, w), sample.get("grounding_weight"), subcells=subcells)
         self.last_loss_tensors = {"localization": loss}
         weighted = loss * self.lds_config["lambda_localization"]
         return weighted, {"loss_localization": float(loss.detach())}
@@ -1314,10 +1328,49 @@ class FastWAM(torch.nn.Module):
             payload["optimizer"] = optimizer.state_dict()
         torch.save(payload, path)
 
+    def load_adapter_checkpoint(self, path, expected_base_sha256=None):
+        """Load a runner adapter after loading its identified base checkpoint.
+
+        No optimizer is restored here. Heads load for reproducibility but never
+        participate in infer_action/infer_joint. Historical coarse adapters use
+        subcells=1 when their training_config does not identify a fine layout.
+        """
+        payload = torch.load(path, map_location="cpu", weights_only=False)
+        if expected_base_sha256 is not None and payload.get("identity", {}).get("base_checkpoint_sha256") != expected_base_sha256:
+            raise ValueError("Adapter base checkpoint identity differs")
+        config = payload["training_config"]
+        adaptation = dict(rank=config["rank"], layers=config["layers"],
+                          lambda_localization=config["lambda_localization"],
+                          head_subcells=config.get("head_subcells", 1),
+                          checkpointing=False, camera="left")
+        if not getattr(self, "lds_enabled", False):
+            self.enable_lds(**adaptation)
+        elif any(self.lds_config[k] != v for k, v in adaptation.items() if k != "checkpointing"):
+            raise ValueError("Adapter configuration/label geometry differs")
+        parameters = dict(self.named_parameters())
+        expected = {name for name, value in parameters.items() if value.requires_grad}
+        state = payload["trainable_state"]
+        if set(state) != expected:
+            raise ValueError("Adapter parameter set differs from enabled model")
+        # Validate all tensors before mutating any parameters.
+        for name, value in state.items():
+            if tuple(value.shape) != tuple(parameters[name].shape) or not torch.isfinite(value).all():
+                raise ValueError(f"Invalid adapter tensor: {name}")
+        with torch.no_grad():
+            for name, value in state.items():
+                parameters[name].copy_(value.to(parameters[name].device, parameters[name].dtype))
+        self.clear_loss_tensors()
+        return payload
+
     def load_checkpoint(self, path, optimizer=None):
         payload = torch.load(path, map_location="cpu")
-        if "lds_config" in payload and not getattr(self, "lds_enabled", False):
-            self.enable_lds(**payload["lds_config"])
+        if "lds_config" in payload:
+            saved_config = dict(payload["lds_config"])
+            saved_config.setdefault("head_subcells", 1)  # Historical 50-update checkpoints.
+            if not getattr(self, "lds_enabled", False):
+                self.enable_lds(**saved_config)
+            elif {k: v for k, v in self.lds_config.items() if k != "checkpointing"} != {k: v for k, v in saved_config.items() if k != "checkpointing"}:
+                raise ValueError("Checkpoint LDS configuration/label geometry differs from the enabled model")
         if "grounding_heads" in payload:
             self.grounding_heads.load_state_dict(payload["grounding_heads"], strict=True)
         if "mot" in payload:

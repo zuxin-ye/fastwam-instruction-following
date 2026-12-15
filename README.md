@@ -1,5 +1,7 @@
 # FastWAM Instruction Following
 
+2026-12-15 · [Phase one LIBERO-CF comparison](docs/lds_a800.md) authorized. Follow the [active plan](.agents/plans/PLAN.md) for status.
+
 [English](README.md) | [简体中文](README_zh.md)
 
 A personal research project based on [Fast-WAM](https://github.com/yuantianyuan01/FastWAM), studying how language instructions control robot actions. The current evidence base is LIBERO / LIBERO-CF; other benchmarks may be added as needed. Astra integration is planned after a reliable policy interface and comparable evaluation are available.

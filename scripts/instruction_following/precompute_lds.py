@@ -1,4 +1,4 @@
-"""Cache frozen VAE/text features for the real-data LDS feasibility run.
+"""Cache frozen VAE/text features for native and LDS runs.
 
 No trainable backbone features are cached. Source labels and sample identities
 remain in the raw manifest; this file only normalizes and encodes them.
@@ -7,6 +7,7 @@ import argparse
 import gc
 import hashlib
 import json
+import random
 from pathlib import Path
 
 import numpy as np
@@ -34,10 +35,16 @@ def normalize(values, stats):
     return (torch.as_tensor(values, dtype=torch.float32) * scale + offset).clamp(-5, 5)
 
 
-def grounding_labels(target_mask, other_mask, grid_shape):
+def grounding_labels(target_mask, other_mask, token_grid):
+    """Pool original pixel masks directly onto four subcells per axis per token."""
+    grid_shape = tuple(side * 4 for side in token_grid)
     target = torch.tensor(target_mask, dtype=torch.float32)[None, None]
     other = torch.tensor(other_mask, dtype=torch.float32)[None, None]
-    if target.max() > 1 or other.max() > 1 or target.min() < 0 or other.min() < 0:
+    if target.shape != other.shape or target.ndim != 4 or target.shape[-1] % 2:
+        raise ValueError("Expected aligned two-camera instance masks")
+    if ((target + other)[..., target.shape[-1] // 2:] != 0).any() or (target * other).any():
+        raise ValueError("Candidate masks must be disjoint and exclude the wrist camera")
+    if not all(((mask == 0) | (mask == 1)).all() for mask in (target, other)):
         raise ValueError("Segmentation masks must be binary 0/1")
     target_grid = F.adaptive_avg_pool2d(target, grid_shape)
     other_grid = F.adaptive_avg_pool2d(other, grid_shape)
@@ -54,9 +61,42 @@ def grounding_labels(target_mask, other_mask, grid_shape):
             "grounding_weight": weight[:, 0], "grounding_valid": weight[:, 0] > 0}
 
 
+def training_pairs(cf):
+    """Validate scene assignment and swap labels before mixing paired queries."""
+    manifest = json.loads(cf.read_text())
+    panel_path = cf.parent / "panel.json"
+    if manifest["metadata"]["panel_sha256"] != sha256(panel_path):
+        raise ValueError("Localization panel changed")
+    panel = json.loads(panel_path.read_text())
+    pairs = {}
+    for row in manifest["localization_samples"]:
+        if (panel["scene_split"][row["scene_id"]] != "train"
+                or row["init_state_index"] < 10 or row["has_action_labels"]):
+            raise ValueError("Reserved state, held-out scene, or action labels in CF training")
+        pairs.setdefault(row["pair_id"], []).append(row)
+    if not pairs:
+        raise ValueError("Empty localization training panel")
+    for pair in pairs.values():
+        if len(pair) != 2 or pair[0]["prompt"] == pair[1]["prompt"]:
+            raise ValueError("Need two distinct instructions per view")
+        with np.load(cf.parent / pair[0]["path"]) as a, np.load(cf.parent / pair[1]["path"]) as b:
+            for entry, data in zip(pair, (a, b)):
+                if (str(data["prompt"].item()) != entry["prompt"] or
+                        data["video"].shape != (1, 224, 448, 3) or "action_raw" in data):
+                    raise ValueError("Expected first-frame-only localization input")
+            if not (np.array_equal(a["video"], b["video"]) and
+                    np.array_equal(a["target_mask"], b["other_mask"]) and
+                    np.array_equal(a["other_mask"], b["target_mask"])):
+                raise ValueError("CF observations must match with swapped masks")
+    order = list(pairs.values())
+    random.Random(42).shuffle(order)
+    return [row for pair in order for row in pair]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--cf-manifest", type=Path, help="Separate paired CF training manifest")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--base-checkpoint", type=Path, required=True)
     parser.add_argument("--stats", type=Path, required=True)
@@ -71,17 +111,19 @@ def main():
 
     raw = json.loads(args.manifest.read_text())
     stats = json.loads(args.stats.read_text())
+    if args.cf_manifest:
+        raw["localization_samples"] = training_pairs(args.cf_manifest)
     sources = []
     for kind in ("trajectory_samples", "localization_samples"):
         for index, item in enumerate(raw[kind]):
-            path = args.manifest.parent / item["path"]
+            source = args.cf_manifest if kind == "localization_samples" and args.cf_manifest else args.manifest
+            path = source.parent / item["path"]
             if item.get("sha256") and sha256(path) != item["sha256"]:
                 raise ValueError(f"Source hash mismatch: {path}")
             with np.load(path, allow_pickle=False) as archive:
-                data = {key: archive[key] for key in archive.files}
-            prompt = str(data["prompt"].item())
+                prompt = str(archive["prompt"].item())
             formatted = "A video recorded from a robot's point of view executing the following instruction: " + prompt
-            sources.append((kind, index, item, data, formatted))
+            sources.append((kind, index, item, path, formatted))
     # Encode each distinct instruction once; unload the frozen text model next.
     text_path = args.asset_root / "DiffSynth-Studio/Wan-Series-Converted-Safetensors/models_t5_umt5-xxl-enc-bf16.safetensors"
     tokenizer_path = args.asset_root / "Wan-AI/Wan2.1-T2V-1.3B/google/umt5-xxl"
@@ -103,12 +145,18 @@ def main():
     vae_path = args.asset_root / "DiffSynth-Studio/Wan-Series-Converted-Safetensors/Wan2.2_VAE.safetensors"
     vae = _load_registered_model(str(vae_path), "wan_video_vae", torch.bfloat16, "cuda").eval().requires_grad_(False)
     result = {"trajectory_samples": [], "localization_samples": [], "base_checkpoint_sha256": sha256(args.base_checkpoint),
-              "metadata": {"raw_manifest_sha256": sha256(args.manifest), "stats_sha256": sha256(args.stats),
+              "metadata": {"head_subcells": 4, "raw_manifest_sha256": sha256(args.manifest), "stats_sha256": sha256(args.stats),
                            "vae_sha256": sha256(vae_path), "text_sha256": sha256(text_path),
-                           "scope": "small real-data development feasibility only; no efficacy or generalization claim",
+                           "scope": "controlled comparison" if args.cf_manifest else "feasibility",
+                           "cf_manifest_sha256": sha256(args.cf_manifest) if args.cf_manifest else None,
+                           "cf_manifest": str(args.cf_manifest) if args.cf_manifest else None,
                            "raw_manifest": str(args.manifest), "video_stride": 4, "cameras": "main left, wrist right"}}
     with torch.no_grad():
-        for kind, index, item, data, prompt in sources:
+        for kind, index, item, path, prompt in sources:
+            keys = (("video", "action_raw", "proprio_raw") if kind == "trajectory_samples"
+                    else ("video", "state_raw", "target_mask", "other_mask"))
+            with np.load(path, allow_pickle=False) as archive:
+                data = {key: archive[key] for key in keys}
             video = data["video"]
             if kind == "trajectory_samples":
                 if len(video) == 33:
@@ -121,6 +169,9 @@ def main():
             tensor = (tensor * (2.0 / 255.0) - 1.0).to("cuda", torch.bfloat16)
             # Eager frozen VAE avoids creating compiled training graphs.
             latent = vae.model.encode(tensor, vae.scale).detach().cpu()
+            expected_frames = 3 if kind == "trajectory_samples" else 1
+            if tuple(latent.shape) != (1, 48, expected_frames, 14, 28) or not torch.isfinite(latent).all():
+                raise ValueError(f"Unexpected VAE output for {path}: {latent.shape}")
             sample = {"input_latents": latent, "context": contexts[prompt][0], "context_mask": contexts[prompt][1]}
             state = data.get("proprio_raw", data.get("state_raw"))
             if state is None:

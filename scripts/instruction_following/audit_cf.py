@@ -19,7 +19,7 @@ if not ROOT.is_dir() or not SOURCES.is_dir():
  parser.error('Rollouts and conditions directories must exist')
 OUT.mkdir(parents=True,exist_ok=False)
 selected={'object':['libero_cf_object-20261128211250644453'],'spatial':['libero_cf_spatial-20261128234424933196'],'long':['libero_cf_long-20261129024048960521'],'ood':['libero_cf_ood-20261129055513090666','libero_cf_ood-20261129103236487798']}
-rows=[]; suites=[]; audit=[]
+rows=[]; suites=[]; audit=[]; flags=[]
 spatial_subjects=['cookies_1','glazed_rim_porcelain_ramekin_1','cookies_1','cookies_1','glazed_rim_porcelain_ramekin_1','glazed_rim_porcelain_ramekin_1','akita_black_bowl_2','cookies_1','cookies_1','akita_black_bowl_2','glazed_rim_porcelain_ramekin_1','akita_black_bowl_2','akita_black_bowl_2','akita_black_bowl_2','glazed_rim_porcelain_ramekin_1']
 for suite,dirs in selected.items():
  db=json.loads((SOURCES/f'libero_cf_{suite}.json').read_text())
@@ -46,6 +46,8 @@ for suite,dirs in selected.items():
   for (id,ep),(p,d) in episodes.items():
    if id!=tid:continue
    m={v['condition']:v for v in d['per_condition']}
+   flags.append((suite,tid,ep,int(m[f]['touched']),int(m[f]['success']),int(m[b]['touched']),int(m[b]['success']),
+                 int(m[f]['success'] and m[b]['success']) if (suite,tid)==('long',9) else ''))
    c.update({'n':1,'faithful_touch':bool(m[f]['touched']),'faithful_success':bool(m[f]['success']),'biased_touch':bool(m[b]['touched']),'biased_success':bool(m[b]['success']),'any_condition_success':d['result']=='success','both_touch':bool(m[f]['touched'] and m[b]['touched']),'neither_touch':not(m[f]['touched'] or m[b]['touched']),'both_success':bool(m[f]['success'] and m[b]['success']),'neither_success':not(m[f]['success'] or m[b]['success'])})
   notes=[]
   if suite=='long' and tid==5:notes.append('plate_1 is left plate; plate_2 is right plate per official init. Right-plate success is not faithful.')
@@ -70,3 +72,8 @@ with (OUT/'suite_metrics.csv').open('w',newline='',encoding='utf-8-sig') as f:
 for s in suites: print(json.dumps(s))
 print('TOTAL',dict(sum((collections.Counter({k:v for k,v in s.items() if not k.endswith('_pct') and k!='suite'}) for s in suites),collections.Counter())))
 print('AUDIT',audit)
+
+with (OUT/'episodes.csv').open('x',newline='') as stream:
+ writer=csv.writer(stream,lineterminator='\n')
+ writer.writerow(['suite','task_id_1based','episode_index','FG','FS','BG','BS','compound_FS'])
+ writer.writerows(sorted(flags))

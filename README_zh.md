@@ -1,5 +1,7 @@
 # FastWAM 语言指令遵循研究
 
+2026-12-15 · [LIBERO-CF 阶段一对照实验](docs/lds_a800_zh.md)已授权执行。当前状态见[活动计划](.agents/plans/PLAN.md)。
+
 [English](README.md) | [简体中文](README_zh.md)
 
 这是基于 [Fast-WAM](https://github.com/yuantianyuan01/FastWAM) 的个人研究项目，研究语言指令如何影响机器人动作。当前主要用 LIBERO / LIBERO-CF 验证，后续可按需要扩展其他 benchmark；后续在策略接口和可比评估稳定后接入 Astra。
