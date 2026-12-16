@@ -5,6 +5,8 @@
 **2026-12-16 UTC · 1024 步续测 / Resume at 1024**。B/C 已各完成 1024 次训练且配对检查通过，128、512 步测评已完成。A40 中断时保留 B 142、C 131 个完整回合及视频。用户授权先在 A800 同时试 8 路，B/C 各 4 路共享各自推理服务，后续 A40 加入同一队列。只补 358 + 369 个回合。根目录 `runs/lds-BC-1215/resume-1024/`，只使用这个队列。加入前检查 `lanes/` 进程及 `claims/` 归属，勿重跑旧全套脚本。保留外部服务。见[续测说明](../../docs/lds_a800_zh.md)。
 Both training arms passed 1024 steps. Evaluations at 128 and 512 passed coverage checks. After the A40 interruption, keep all 273 verified episodes. Test four simulators per arm on A800. Additional A40 workers must join the same queue for unclaimed tasks only. See [resume procedure](../../docs/lds_a800.md).
 
+- 03:45 UTC · 8 路均已产出并校验视频。共 284/1000（B 147，C 137），含续测新增 11/727。A800 两个独立服务使用 `3288462`，仿真程序使用 `bbbe560`；新增 11 个回合中模型请求约占 8% 时间，CPU 持续触及 8 核上限，显存约 57.75/80 GiB。用户希望条件合适时达到每组 6 路。优先在 A40 重新连通后按每组加 2 路，复用同一清单，先核对硬件、原进程和未领取任务。禁止重建队列。/ At 03:45 UTC all eight workers had published validated output. B 147 and C 137 include 11 new episodes. A800 servers use `3288462`, workers use `bbbe560`. CPU saturated its 8-core quota with only about 8% of worker time in model requests. Prefer adding two workers per arm on A40 after verifying reconnection and unclaimed tasks. Never reinitialize the shared queue.
+
 ### 历史节点 / Earlier milestones
 
 2026-12-15 用户批准阶段一，执行中。A 复用 E002，B/C 从同一发布模型分别训练 1024 次。单卡 A800 顺序训练，双 A40 分卡评测。协议与结果边界见 [中文](../../docs/lds_a800_zh.md) / [English](../../docs/lds_a800.md)。不动 TF-CAG、真机与历史部署。当前阶段不做 2500 回合大测。
