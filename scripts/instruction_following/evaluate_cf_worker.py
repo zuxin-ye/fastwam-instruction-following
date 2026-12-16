@@ -8,6 +8,8 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import os
+import subprocess
 import time
 import traceback
 from evaluate_cf import atomic, digest, SUITES
@@ -41,7 +43,13 @@ def main(a):
     sys.path.insert(0,str(a.work/'VLA-CF/eval'))
     import main_cf as official
     from openpi_client.websocket_client_policy import WebsocketClientPolicy
-    root=a.output;root.mkdir(parents=True,exist_ok=False)
+    root=a.output
+    if a.queue:
+        from cf_queue import lane_info, claim, publish
+        pending, info = lane_info(a)
+        merged = a.queue / "merged" / (a.arm+"-1024") / a.suite
+        root = root / f"slot_{a.slot:02d}"
+    root.mkdir(parents=True,exist_ok=False)
     (root/'videos').mkdir(); (root/'trajectories').mkdir()
     roles=load_roles(a.roles,a.suite)
     name='libero_cf_'+a.suite
@@ -51,6 +59,13 @@ def main(a):
     client=WebsocketClientPolicy('127.0.0.1',a.port)
     total=collections.Counter(); complete=0; compound_successes=0
     for task_id in range(suite.n_tasks):
+        indices = range(a.trials)
+        if a.queue:
+            indices = claim(a.queue, a.arm, a.suite, task_id+1,
+                            pending.get(str(task_id+1), []), info)
+            if not indices:
+                continue
+            print("CLAIM", a.arm, a.suite, task_id+1, indices, flush=True)
         task=suite.get_task(task_id); role=roles[task_id]
         bddl=Path(official.get_libero_path('bddl_files'))/task.problem_folder/task.bddl_file
         conditions=official._get_conditions_for_task(db,task.problem_folder+'/'+task.bddl_file)
@@ -66,7 +81,7 @@ def main(a):
             env.set_success_any_conditions(conditions)
             mapping={c:official._resolve_instance_root_body_name(env,official._condition_subject_token(c)) for c in conditions}
             if any(not body for body in mapping.values()): raise ValueError('Unresolved condition-subject body')
-            for index in range(a.trials):
+            for index in indices:
                 started=time.monotonic()
                 key=f'task_{task_id+1:02d}_init_{index:02d}'
                 record={'suite':name,'task_id_1based':task_id+1,'episode_index':index,
@@ -75,6 +90,8 @@ def main(a):
                         'initial_state_sha256':hashlib.sha256(np.ascontiguousarray(states[index]).tobytes()).hexdigest(),
                         'conditions':conditions,'notes':role.get('notes',''),'steps':[], 'replans':[], 'status':'INCOMPLETE',
                         'protocol':{'seed':42,'settle':30,'replan':10,'max_steps':{'object':280,'spatial':220,'long':500,'ood':220}[a.suite]}}
+                if a.queue:
+                    record["resume"] = dict(info, start_utc_epoch=time.time())
                 frames=[]; touched={c:False for c in conditions}; actions=collections.deque();done=False
                 try:
                     np.random.seed(42)
@@ -130,9 +147,14 @@ def main(a):
                     else: record['video_error']='No rendered frames before failure'
                     atomic(root/'trajectories'/f'{key}.json',record)
                 if record['status']!='COMPLETE': raise RuntimeError('Episode/video incomplete')
+                if a.queue:
+                    publish(root, merged, a.suite, task_id+1, index, role)
                 total.update({k:int(v) for k,v in record['metrics'].items()});complete+=1
                 print(json.dumps({'episode':key,'metrics':record['metrics'],'completed':complete}),flush=True)
         finally: env.close()
+    if a.queue:
+        atomic(root/"worker.json",dict(completed=complete,counts=dict(total),worker=info))
+        return
     expected=SUITES[a.suite]*a.trials
     atomic(root/'summary.json',{'status':'PASS' if complete==expected else 'INCOMPLETE','completed':complete,
                                'expected':expected,'counts':dict(total),'rates':{k:total[k]/complete for k in ('FG','FS','BG','BS')},
@@ -141,9 +163,40 @@ def main(a):
                                    'limitation':'Historical OR termination can censor full compound completion'} if a.suite=='long' else None),
                                'limitations':'Spatial14/15 recorded-language scoring; Long9 single-condition proxy, not full conjunction'})
 
+def parallel(a):
+    """Separate simulator processes share one localhost model per arm."""
+    config = json.loads((a.output.parent / "parallel.json").read_text())
+    slots = config["slots"]
+    if not isinstance(slots, int) or not 1 <= slots <= 8:
+        raise ValueError("Invalid number of simulators")
+    a.output.mkdir(parents=True, exist_ok=False)
+    env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
+               MKL_NUM_THREADS="1", LP_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1")
+    procs = []
+    for slot in range(slots):
+        cmd = [sys.executable, "-u", "-B", str(Path(__file__).resolve()), *sys.argv[1:],
+               "--slot", str(slot)]
+        with (a.output / f"slot_{slot:02d}.log").open("x") as stream:
+            proc = subprocess.Popen(cmd, env=env, stdout=stream, stderr=subprocess.STDOUT)
+        procs.append(proc)
+    atomic(a.output / "processes.json", {"pids":[p.pid for p in procs], "started":time.time()})
+    codes = [p.wait() for p in procs]
+    if any(codes):
+        raise RuntimeError(f"One or more simulator processes failed: {codes}")
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--work',type=Path,required=True);p.add_argument('--suite',choices=list(SUITES),required=True)
     p.add_argument('--roles',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--port',type=int,required=True);p.add_argument('--trials',type=int,choices=[2,10],required=True)
-    main(p.parse_args())
+    p.add_argument('--queue',type=Path)
+    p.add_argument('--arm',choices=('B','C'))
+    p.add_argument('--slot',type=int)
+    a=p.parse_args()
+    if bool(a.queue)!=bool(a.arm) or (a.slot is not None and not a.queue):
+        p.error("Shared evaluation requires --queue and --arm")
+    if a.queue and a.slot is None:
+        parallel(a)
+    else:
+        main(a)

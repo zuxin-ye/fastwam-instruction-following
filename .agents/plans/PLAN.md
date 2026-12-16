@@ -2,6 +2,11 @@
 
 ## §0 进度与交接 / Current state and handoff
 
+**2026-12-16 UTC · 1024 步续测 / Resume at 1024**。B/C 已各完成 1024 次训练且配对检查通过，128、512 步测评已完成。A40 中断时保留 B 142、C 131 个完整回合及视频。用户授权先在 A800 同时试 8 路，B/C 各 4 路共享各自推理服务，后续 A40 加入同一队列。只补 358 + 369 个回合。根目录 `runs/lds-BC-1215/resume-1024/`，只使用这个队列。加入前检查 `lanes/` 进程及 `claims/` 归属，勿重跑旧全套脚本。保留外部服务。见[续测说明](../../docs/lds_a800_zh.md)。
+Both training arms passed 1024 steps. Evaluations at 128 and 512 passed coverage checks. After the A40 interruption, keep all 273 verified episodes. Test four simulators per arm on A800. Additional A40 workers must join the same queue for unclaimed tasks only. See [resume procedure](../../docs/lds_a800.md).
+
+### 历史节点 / Earlier milestones
+
 2026-12-15 用户批准阶段一，执行中。A 复用 E002，B/C 从同一发布模型分别训练 1024 次。单卡 A800 顺序训练，双 A40 分卡评测。协议与结果边界见 [中文](../../docs/lds_a800_zh.md) / [English](../../docs/lds_a800.md)。不动 TF-CAG、真机与历史部署。当前阶段不做 2500 回合大测。
 Phase one authorized 2026-12-15. Reuse E002. Run matched B/C arms from release weights on one A800 with two independent A40 evaluation workers. Exclude TF-CAG, real robots and full 2500-episode runs.
 

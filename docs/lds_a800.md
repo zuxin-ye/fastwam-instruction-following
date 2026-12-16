@@ -31,3 +31,7 @@ Use `--steps 50 --stop-after 1` for the first complete update, then `--steps 50 
 ## Acceptance on 2026-12-08
 
 The [summary JSON](../results/lds_a800_feasibility/summary.json) and [update CSV](../results/lds_a800_feasibility/updates.csv) establish 50/50 complete updates and same-node save/reload/continue. Peak allocated memory was 12.57GiB; 47 steady updates averaged 1.036s. First10/last10 medians were 0.00764/0.00117 for action, 0.7128/0.4525 for localization, and 0.0385/0.0388 for video. Noise/timesteps were resampled, and a reused-window trend is not a behavioral evaluation. CF/ordinary LIBERO evaluation and cross-node resume were not run; instruction-following improvement is unproven.
+
+## Resuming the 1024-step evaluation
+
+Run `cf_queue.py` once to validate prior checkpoints, protocol, episodes and videos, retain them as hard links under a separate `merged/` tree and list missing initial states. Each arm has its own `evaluate_cf.py --server` and a simulator count (slots in `parallel.json`). Use `evaluate_cf_worker.py --queue ... --arm B` or C in the isolated environment. Exclusive task directories claim missing indices on shared storage. Publish JSON only after validating the video. Claims never expire automatically. Confirm the original process has exited, reconcile staged and published files and archive the prior claim before reassignment. New episodes record host, device and version since hardware differences may affect numerics. `finalize_cf_resume.py` publishes `comparison-1024.json` only after validating 500 episodes per arm.
